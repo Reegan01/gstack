@@ -1,0 +1,103 @@
+import { CLASSES, PLACE } from './catalog'
+import type { ClassId, Job, PriceList, Rate, StudioData } from './types'
+
+type Row = [base: number, incl: number, km: number, wait: number]
+const rates = (rows: Row[], off: ClassId[] = []) =>
+  Object.fromEntries(
+    CLASSES.map((c, i) => [c.id, { on: !off.includes(c.id), base: rows[i][0], incl: rows[i][1], km: rows[i][2], wait: rows[i][3] }]),
+  ) as Record<ClassId, Rate>
+
+const STD: Row[] = [[180, 10, 3.5, 75], [220, 10, 4, 90], [320, 10, 5, 120], [150, 10, 3, 60], [280, 10, 4.5, 100], [1100, 10, 12.5, 250]]
+const NOOR: Row[] = [[180, 10, 3.5, 75], [220, 10, 4, 90], [320, 10, 5, 120], [150, 10, 3, 60], [260, 10, 4.2, 95], [1000, 10, 11.5, 220]]
+const PROV_N: Row[] = [[130, 10, 2.6, 50], [150, 10, 2.9, 60], [220, 10, 3.6, 80], [100, 10, 2.2, 40], [190, 10, 3.2, 70], [800, 10, 9, 180]]
+const PROV_D: Row[] = [[140, 15, 2.4, 50], [160, 15, 2.7, 60], [240, 15, 3.4, 80], [110, 15, 2, 40], [200, 15, 3, 70], [820, 15, 8.8, 180]]
+
+const list = (p: Partial<PriceList> & Pick<PriceList, 'id' | 'name' | 'kind'>): PriceList => ({
+  party: null, basis: 'km', from: '2026-01-01', to: '2026-12-31', terms: 0, adj: 0, round: 5,
+  bd: null, clause: 5, share: 25, notes: '', rates: rates(STD), ov: {}, ...p,
+})
+
+export const SEED_JOB: Job = {
+  svc: 'flat', cls: 'suv', from: PLACE.marina, to: PLACE.mussafah, depot: 'auto', kmOv: '', gatesOv: '',
+  wait: 0, night: false, weekend: false, urgent: false, basement: false,
+  bill: 'c1', fleet: 'own', ref: 'none', plate: 'Dubai N 48213',
+}
+
+export function seedData(): StudioData {
+  return {
+    v: 1,
+    settings: {
+      company: 'Your Recovery Co. LLC', trn: '100000000000003', vat: 5, road: 1.2, night: 25, weekend: 15, urgent: 20,
+      toll: 4, free: 20, target: 25, speed: 65, handling: 0.75, diesel: 4.24, fuelMonth: '2026-12', validity: 24,
+    },
+    fuel: [
+      { m: '2026-12', s98: 3.28, s95: 3.16, e91: 3.09, d: 4.24, src: 'UAE Fuel Price Committee, announced 30 Nov 2026' },
+      { m: '2026-11', s98: 4.16, s95: 4.04, e91: null, d: 4.75, src: 'UAE Fuel Price Committee' },
+    ],
+    fleet: {
+      car: { lpk: 18, wear: 0.45, hr: 35, oh: 40 },
+      suv: { lpk: 18, wear: 0.45, hr: 35, oh: 40 },
+      lux: { lpk: 19, wear: 0.5, hr: 40, oh: 55 },
+      moto: { lpk: 14, wear: 0.35, hr: 35, oh: 30 },
+      lcv: { lpk: 22, wear: 0.6, hr: 40, oh: 50 },
+      hvy: { lpk: 42, wear: 1.2, hr: 85, oh: 150 },
+    },
+    market: {
+      car: { b: [150, 250], k: [2.5, 4.5] },
+      suv: { b: [180, 300], k: [3, 5] },
+      lux: { b: [250, 450], k: [4, 6.5] },
+      moto: { b: [100, 200], k: [2, 4] },
+      lcv: { b: [220, 380], k: [3.5, 5.5] },
+      hvy: { b: [900, 1600], k: [10, 15] },
+    },
+    svcMarket: { winch: [200, 450], jump: [100, 180], tyre: [100, 200], fuel: [90, 160], lock: [120, 250] },
+    depots: [
+      { id: 'd1', name: 'Al Quoz yard', lat: 25.135, lng: 55.23 },
+      { id: 'd2', name: 'Mussafah yard', lat: 24.35, lng: 54.5 },
+      { id: 'd3', name: 'Sharjah Industrial yard', lat: 25.31, lng: 55.41 },
+      { id: 'd4', name: 'Al Ain yard', lat: 24.195, lng: 55.7 },
+    ],
+    clients: [
+      { id: 'c1', name: 'Sahara Fleet Rentals', trn: '100234567800003', list: 'L2', disc: 0, terms: 60, limit: 50000, out: 31800, contact: 'Fleet desk · 04 555 0142' },
+      { id: 'c2', name: 'Al Noor Logistics', trn: '100345678900003', list: 'L3', disc: 0, terms: 30, limit: 80000, out: 12400, contact: 'Operations · 02 555 0188' },
+      { id: 'c3', name: 'Marina Auto Leasing', trn: '100456789000003', list: 'L1', disc: 8, terms: 90, limit: 25000, out: 24100, contact: 'Accounts · 04 555 0177' },
+    ],
+    providers: [
+      { id: 'p1', name: 'Northern Star Recovery', zones: ['RAK', 'AJU', 'FUJ'], list: 'L4', resp: 35, rating: 4.6, contact: '07 555 0110' },
+      { id: 'p2', name: 'Al Dhafra Tow Services', zones: ['DHF', 'MUS', 'AUH'], list: 'L5', resp: 50, rating: 4.2, contact: '02 555 0165' },
+    ],
+    refs: [
+      { id: 'r1', name: 'Quick Fix Garage, Al Quoz', type: 'Garage', model: 'pct', rate: 10, contact: '04 555 0121' },
+      { id: 'r2', name: 'Shield Insurance Brokers', type: 'Insurance broker', model: 'fixed', rate: 50, contact: '04 555 0190' },
+      { id: 'r3', name: 'Airport rental desk T3', type: 'Car rental', model: 'pct', rate: 7.5, contact: '04 555 0133' },
+    ],
+    lists: [
+      list({ id: 'L1', name: 'Standard retail 2026', kind: 'std', notes: 'Walk-in customers pay on completion by cash or card.' }),
+      list({
+        id: 'L2', name: 'Sahara Fleet corporate 2026', kind: 'client', party: 'c1', basis: 'zone', from: '2026-11-01', to: '2027-10-31',
+        terms: 60, adj: -12, bd: 4.75, clause: 5, share: 25, ov: { suv: { 'DXC>AUH': 590, 'AUH>DXC': 590 } },
+        notes: 'Monthly statement, invoices due 60 days from statement date. Replacement-car moves billed at the same rates.',
+      }),
+      list({
+        id: 'L3', name: 'Al Noor heavy fleet 2026', kind: 'client', party: 'c2', basis: 'zone', from: '2026-07-01', to: '2027-06-30',
+        terms: 30, adj: -8, bd: 4.24, clause: 7, share: 30, rates: rates(NOOR, ['moto', 'lux']),
+        notes: 'Heavy recoveries need a site contact on scene. Cargo transfer quoted separately.',
+      }),
+      list({ id: 'L4', name: 'Northern Star buy rates', kind: 'provider', party: 'p1', terms: 30, bd: 4.75, clause: 5, share: 30, rates: rates(PROV_N) }),
+      list({ id: 'L5', name: 'Al Dhafra Tow buy rates', kind: 'provider', party: 'p2', terms: 30, rates: rates(PROV_D) }),
+    ],
+    quotes: [],
+    seq: 1,
+    job: SEED_JOB,
+    zoneKm: {},
+    ui: { list: 'L2', mxClass: 'suv', heat: 'market', mirror: true, zones: false, traffic: false },
+  }
+}
+
+/** Example jobs saved as quotes on first run so the log isn't empty. */
+export const SEED_QUOTES: { job: Partial<Job>; date: string; status: 'Quoted' | 'Won' | 'Lost' }[] = [
+  { job: { bill: 'retail', cls: 'car', svc: 'flat', from: PLACE.deira, to: PLACE.shjind, ref: 'r1', fleet: 'own', plate: '' }, date: '2026-12-02', status: 'Won' },
+  { job: { bill: 'c2', cls: 'hvy', svc: 'flat', from: PLACE.jafza, to: PLACE.ruwais, ref: 'none', fleet: 'own', plate: 'Abu Dhabi 12 55871' }, date: '2026-12-03', status: 'Won' },
+  { job: { bill: 'c1', cls: 'suv', svc: 'acc', from: PLACE.yas, to: PLACE.mussafah, ref: 'r2', fleet: 'p2', plate: 'Dubai K 20931' }, date: '2026-12-05', status: 'Quoted' },
+  { job: { bill: 'retail', cls: 'car', svc: 'jump', from: PLACE.rakcity, to: PLACE.rakcity, ref: 'none', fleet: 'p1', night: true, plate: '' }, date: '2026-12-06', status: 'Lost' },
+]
