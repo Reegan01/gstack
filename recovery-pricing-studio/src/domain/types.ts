@@ -275,6 +275,8 @@ export interface StudioData {
   refs: Referral[]
   lists: PriceList[]
   sheets: RouteSheet[]
+  /** Price-list negotiations with clients (link or API based) */
+  deals: Deal[]
   quotes: SavedQuote[]
   seq: number
   job: Job
@@ -291,4 +293,88 @@ export interface RoadRoute {
   mins: number
   tollAed: number | null
   legs: LatLng[][]
+}
+
+/* ---------- Client negotiation ---------- */
+
+export type Party = 'client' | 'company'
+
+/** One side's price for a route. A client price of null means "please quote". */
+export interface Position {
+  price: number | null
+  note: string
+  round: number
+  at: string
+}
+
+export interface DealRow {
+  id: string
+  ref: string
+  from: Loc
+  to: Loc
+  cls: ClassId
+  svc: ServiceId
+  jobs: number
+  /** The client's own notes about the route */
+  notes: string
+  addedBy: Party
+  client: Position | null
+  company: Position | null
+  removed: { by: Party; reason: string; round: number } | null
+}
+
+export interface Consent {
+  party: Party
+  name: string
+  role: string
+  contact: string
+  at: string
+  /** SHA-256 of the agreed schedule this person approved */
+  hash: string
+}
+
+export interface DealRound {
+  n: number
+  by: Party
+  at: string
+  added: number
+  agreed: number
+  countered: number
+  removed: number
+  /** SHA-256 of the whole negotiation state as sent in this round */
+  hash: string
+}
+
+export type DealStatus = 'open' | 'agreed' | 'cancelled'
+
+/** Everything both sides see. This is what travels in a link, a file or the host API. */
+export interface DealPacket {
+  v: 1
+  id: string
+  title: string
+  company: { name: string; trn: string; contact: string }
+  client: { name: string; trn: string; addr: Loc | null }
+  /** Validity of the agreed list */
+  from: string
+  to: string
+  terms: { vat: number; payDays: number; tollsAtCost: boolean; message: string }
+  /** May the client add routes of their own */
+  allowNew: boolean
+  turn: Party
+  /** Number of rounds submitted so far */
+  round: number
+  status: DealStatus
+  rows: DealRow[]
+  rounds: DealRound[]
+  consents: Consent[]
+}
+
+/** Company-side record: the packet plus fields that never leave the company. */
+export interface Deal extends DealPacket {
+  clientId: string | null
+  /** Route sheet used for costing the deal's routes */
+  sheetId: string | null
+  internalNotes: string
+  created: string
+  updated: string
 }

@@ -40,6 +40,7 @@ export function normalise(d: StudioData): StudioData {
   const seed = seedData()
   for (const c of d.clients) if (c.addr === undefined) c.addr = seed.clients.find((x) => x.id === c.id && x.name === c.name)?.addr ?? null
   for (const p of d.providers) if (p.base === undefined) p.base = seed.providers.find((x) => x.id === p.id && x.name === p.name)?.base ?? null
+  d.deals ??= []
   for (const sh of d.sheets ?? []) {
     sh.cross ??= 0
     sh.fleet ??= 'own'
@@ -78,7 +79,7 @@ export const useStudio = create<Store>()(
     }),
     {
       name: 'recovery-pricing-studio',
-      version: 3,
+      version: 4,
       migrate: (persisted, version) => {
         const s = persisted as { data: StudioData }
         if (s?.data) {
@@ -88,7 +89,7 @@ export const useStudio = create<Store>()(
             s.data.ui = { ...s.data.ui, sheet: s.data.sheets[0]?.id ?? '' }
           }
           // v2 → v3: company addresses, emirate crossing %, subcontracted sheets
-          if (version < 3) normalise(s.data)
+          if (version < 4) normalise(s.data)
         }
         return s as unknown as Store
       },

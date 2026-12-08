@@ -133,6 +133,7 @@ export function seedData(): StudioData {
       list({ id: 'L5', name: 'Al Dhafra Tow buy rates', kind: 'provider', party: 'p2', terms: 30, rates: rates(PROV_D) }),
     ],
     sheets: [seedSheet()],
+    deals: [],
     quotes: [],
     seq: 1,
     job: SEED_JOB,
