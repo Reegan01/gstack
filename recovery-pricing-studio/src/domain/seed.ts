@@ -1,5 +1,7 @@
+import { parseRateText, upsertRule } from './area-rates'
 import { CLASSES, PLACE } from './catalog'
-import type { ClassId, Job, Loc, PriceList, Rate, RouteRow, RouteSheet, ServiceId, StudioData } from './types'
+import { nodeLoc } from './gazetteer'
+import type { AreaCard, ClassId, Job, Loc, PriceList, Rate, RouteRow, RouteSheet, ServiceId, StudioData } from './types'
 
 type Row = [base: number, incl: number, km: number, wait: number]
 const rates = (rows: Row[], off: ClassId[] = []) =>
@@ -111,6 +113,7 @@ export function seedData(): StudioData {
     providers: [
       { id: 'p1', name: 'Northern Star Recovery', zones: ['RAK', 'AJU', 'FUJ'], list: 'L4', resp: 35, rating: 4.6, contact: '07 555 0110', base: office('rakcity', 'Northern Star base') },
       { id: 'p2', name: 'Al Dhafra Tow Services', zones: ['DHF', 'MUS', 'AUH'], list: 'L5', resp: 50, rating: 4.2, contact: '02 555 0165', base: office('icad', 'Al Dhafra Tow base') },
+      { id: 'p3', name: 'Al Quoz Towing (sample)', zones: ['DXC', 'DXS', 'SHJ'], list: 'L4', resp: 30, rating: 4.4, contact: '04 555 0150', base: { ...nodeLoc('al-quoz'), name: 'Al Quoz Towing yard' }, card: 'A1' },
     ],
     refs: [
       { id: 'r1', name: 'Quick Fix Garage, Al Quoz', type: 'Garage', model: 'pct', rate: 10, contact: '04 555 0121' },
@@ -134,6 +137,7 @@ export function seedData(): StudioData {
     ],
     sheets: [seedSheet()],
     deals: [],
+    cards: [seedCard()],
     quotes: [],
     seq: 1,
     job: SEED_JOB,
@@ -149,3 +153,38 @@ export const SEED_QUOTES: { job: Partial<Job>; date: string; status: 'Quoted' | 
   { job: { bill: 'c1', cls: 'suv', svc: 'acc', from: PLACE.yas, to: PLACE.mussafah, ref: 'r2', fleet: 'p2', plate: 'Dubai K 20931' }, date: '2026-12-05', status: 'Quoted' },
   { job: { bill: 'retail', cls: 'car', svc: 'jump', from: PLACE.rakcity, to: PLACE.rakcity, ref: 'none', fleet: 'p1', night: true, plate: '' }, date: '2026-12-06', status: 'Lost' },
 ]
+
+/** A provider list in the shape providers send it: one yard, a price to each destination. */
+export const SAMPLE_RATE_TEXT = `Car recovery rates
+Starting Location: Al Quoz, Dubai | Currency: AED
+From Destination Rate (AED)
+Al Quoz Al Quoz 60
+Al Quoz Al Barsha 80
+Al Quoz Jumeirah 80
+Al Quoz Business Bay 100
+Al Quoz Downtown 100
+Al Quoz The Springs 100
+Al Quoz Dubai Marina 100
+Al Quoz Ras Al Khor 110
+Al Quoz Meydan 110
+Al Quoz Al Karama 120
+Al Quoz Bur Dubai 130
+Al Quoz Jebel Ali 130
+Al Quoz Dubai Investment Park (DIP) 130
+Al Quoz Dubai Silicon Oasis 130
+Al Quoz Deira 135
+Al Quoz Mirdif 145
+Al Quoz Dubai South 145
+Al Quoz Sharjah 175
+Al Quoz Ajman 220
+Al Quoz Umm Al Quwain (UAQ) 270
+Al Quoz Ras Al Khaimah (RAK) 420
+Al Quoz Fujairah 420
+Al Quoz Abu Dhabi 420`
+
+export function seedCard(): AreaCard {
+  const card: AreaCard = { id: 'A1', name: 'Al Quoz Towing 2027 rates', provider: 'p3', base: 'al-quoz', symmetric: true, classes: ['car', 'suv'], rules: [], created: '2026-12-08' }
+  for (const r of parseRateText(SAMPLE_RATE_TEXT).rows)
+    if (r.from.node && r.to.node) upsertRule(card, { id: `a${r.line}`, from: r.from.node, to: r.to.node, price: r.price, text: r.raw, note: r.to.note ?? '' })
+  return card
+}

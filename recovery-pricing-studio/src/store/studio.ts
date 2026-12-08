@@ -41,6 +41,7 @@ export function normalise(d: StudioData): StudioData {
   for (const c of d.clients) if (c.addr === undefined) c.addr = seed.clients.find((x) => x.id === c.id && x.name === c.name)?.addr ?? null
   for (const p of d.providers) if (p.base === undefined) p.base = seed.providers.find((x) => x.id === p.id && x.name === p.name)?.base ?? null
   d.deals ??= []
+  d.cards ??= []
   for (const sh of d.sheets ?? []) {
     sh.cross ??= 0
     sh.fleet ??= 'own'
@@ -79,7 +80,7 @@ export const useStudio = create<Store>()(
     }),
     {
       name: 'recovery-pricing-studio',
-      version: 4,
+      version: 5,
       migrate: (persisted, version) => {
         const s = persisted as { data: StudioData }
         if (s?.data) {
@@ -89,7 +90,7 @@ export const useStudio = create<Store>()(
             s.data.ui = { ...s.data.ui, sheet: s.data.sheets[0]?.id ?? '' }
           }
           // v2 → v3: company addresses, emirate crossing %, subcontracted sheets
-          if (version < 4) normalise(s.data)
+          if (version < 5) normalise(s.data)
         }
         return s as unknown as Store
       },
@@ -104,7 +105,9 @@ export const useUpdate = () => useStudio((s) => s.update)
 
 export const describeClass = (id: keyof typeof CLASS_NAME) => CLASS_NAME[id]
 
-export const uid = (p: string) => `${p}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`
+let seq = 0
+/** Unique enough for local ids, also when many are made in one millisecond (bulk imports). */
+export const uid = (p: string) => `${p}${Date.now().toString(36)}${(seq++ % 1296).toString(36).padStart(2, '0')}${Math.random().toString(36).slice(2, 6)}`
 
 /** Local date as YYYY-MM-DD (never toISOString, which is UTC). */
 export function today(): string {

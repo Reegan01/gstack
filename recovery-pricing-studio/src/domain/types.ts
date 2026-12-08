@@ -14,6 +14,8 @@ export interface Loc extends LatLng {
   area: string
   zone: ZoneId
   placeId?: string
+  /** Pricing node in the offline place tree (src/domain/gazetteer.ts); derived from the point when absent */
+  node?: string
 }
 
 export interface Rate {
@@ -83,6 +85,8 @@ export interface Provider {
   contact: string
   /** Where their trucks start: sets the empty run when a job or route list is given to them */
   base?: Loc | null
+  /** Area rate card with their agreed prices; when set it prices their jobs before the zone list */
+  card?: string | null
 }
 
 export interface Referral {
@@ -277,6 +281,7 @@ export interface StudioData {
   sheets: RouteSheet[]
   /** Price-list negotiations with clients (link or API based) */
   deals: Deal[]
+  cards: AreaCard[]
   quotes: SavedQuote[]
   seq: number
   job: Job
@@ -377,4 +382,33 @@ export interface Deal extends DealPacket {
   internalNotes: string
   created: string
   updated: string
+}
+
+/* ---------- Area rate cards ---------- */
+
+/** One price between two places of the offline place tree (area, region or whole emirate). */
+export interface AreaRule {
+  id: string
+  from: string
+  to: string
+  price: number
+  /** The wording it came from, e.g. "DAMAC Hills 1 / DAMAC Hills → Al Quoz" */
+  text: string
+  note: string
+}
+
+/** A price list keyed by places instead of free text: a provider's buy rates or a client's agreed rates. */
+export interface AreaCard {
+  id: string
+  name: string
+  /** Provider whose job cost this card sets ('' = not linked) */
+  provider: string
+  /** Where the provider's trucks start (node id), for radial lists like "from Al Quoz" */
+  base: string | null
+  /** A → B costs the same as B → A */
+  symmetric: boolean
+  /** Vehicle classes these prices are for; other classes use the provider's zone list */
+  classes: ClassId[]
+  rules: AreaRule[]
+  created: string
 }
