@@ -16,7 +16,7 @@ const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-r
 
 /** Offline map drawn in SVG: used when no Google Maps key is set or Google fails to load. */
 export function FallbackRouteMap(p: RouteMapProps) {
-  const { from, to, depot, tow, own, route, pick, onPick, zones, onToggle } = p
+  const { from, to, depot, tow, own, route, pick, onPick, zones, onToggle, others, onOther } = p
   const box = React.useRef<HTMLDivElement>(null)
   const [size, setSize] = React.useState({ W: 0, H: 0 })
   const [whole, setWhole] = React.useState(false)
@@ -107,6 +107,18 @@ export function FallbackRouteMap(p: RouteMapProps) {
           {PLACES.map((q) => {
             const [x, y] = P(q)
             return x > 0 && x < W && y > 0 && y < H ? <circle key={q.id} cx={x} cy={y} r={2.5} fill="var(--land-edge)" /> : null
+          })}
+          {others?.map((o) => {
+            const [x1, y1] = P(o.from), [x2, y2] = P(o.to)
+            return (
+              <g key={o.id} className={onOther ? 'cursor-pointer' : undefined} onClick={(e) => (e.stopPropagation(), onOther?.(o.id))}>
+                <title>Show this route</title>
+                <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="transparent" strokeWidth={12} />
+                <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="var(--color-sign)" strokeOpacity={0.35} strokeWidth={2.5} strokeLinecap="round" />
+                <circle cx={x1} cy={y1} r={3} fill="var(--color-sign)" fillOpacity={0.5} />
+                <circle cx={x2} cy={y2} r={3} fill="var(--color-sign)" fillOpacity={0.5} />
+              </g>
+            )
           })}
           {own && (
             <g fill="none" stroke="var(--muted-foreground)" strokeWidth={2} strokeDasharray="5 6">

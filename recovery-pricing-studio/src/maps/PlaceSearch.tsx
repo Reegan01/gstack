@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { Crosshair, Loader2, MapPin, Search, Warehouse } from 'lucide-react'
+import { Building2, Crosshair, Loader2, MapPin, Search, Warehouse } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
@@ -32,15 +32,26 @@ export function PlaceSearch({
   onChange,
   depots,
   onPickOnMap,
-  picking,
+  picking = false,
+  compact = false,
+  placeholder = 'Choose a place',
+  extras = [],
+  seed,
 }: {
   id: string
   badge: 'A' | 'B'
-  value: Loc
+  value: Loc | null
   onChange: (l: Loc) => void
   depots: Depot[]
-  onPickOnMap: () => void
-  picking: boolean
+  onPickOnMap?: () => void
+  picking?: boolean
+  /** Small one-line trigger for table cells. */
+  compact?: boolean
+  placeholder?: string
+  /** Company addresses (clients, providers) offered first */
+  extras?: { label: string; loc: Loc }[]
+  /** Text to start the search with when nothing is chosen yet (the client's own wording) */
+  seed?: string
 }) {
   const { state } = useMaps()
   const [open, setOpen] = React.useState(false)
@@ -58,6 +69,8 @@ export function PlaceSearch({
       .slice(0, 8)
       .map(([p]) => p)
   }, [q])
+  const t0 = q.trim().toLowerCase()
+  const homes = extras.filter((e) => !t0 || `${e.label} ${e.loc.name} ${e.loc.area}`.toLowerCase().includes(t0))
   const yards = depots.filter((d) => !q.trim() || d.name.toLowerCase().includes(q.trim().toLowerCase()))
 
   const pick = (l: Loc) => {
@@ -67,32 +80,51 @@ export function PlaceSearch({
   }
 
   return (
-    <div className="flex gap-2">
-      <Popover open={open} onOpenChange={setOpen}>
+    <div className={cn('flex gap-2', compact && 'min-w-0')}>
+      <Popover
+        open={open}
+        onOpenChange={(o) => {
+          setOpen(o)
+          if (o && !value && seed) setQ(seed)
+        }}
+      >
         <PopoverTrigger asChild>
-          <Button
-            id={id}
-            variant="outline"
-            role="combobox"
-            aria-expanded={open}
-            className="h-auto min-h-11 flex-1 justify-start gap-3 px-2.5 py-1.5 text-left font-normal"
-          >
-            <span
-              className={cn(
-                'grid size-7 shrink-0 place-items-center rounded-full text-sm font-bold',
-                badge === 'A' ? 'bg-brand text-brand-foreground ring-2 ring-foreground' : 'bg-sign text-white',
-              )}
+          {compact ? (
+            <Button
+              id={id}
+              variant="ghost"
+              role="combobox"
+              aria-expanded={open}
+              className={cn('h-auto w-full justify-start gap-1.5 px-1.5 py-1 text-left font-normal', !value && 'text-destructive')}
             >
-              {badge}
-            </span>
-            <span className="grid min-w-0">
-              <span className="truncate text-[15px] font-semibold">{value.name}</span>
-              <span className="text-muted-foreground truncate text-xs">
-                {value.area} · zone {value.zone}
+              <span className="grid min-w-0">
+                <span className="truncate text-[13px] font-medium">{value?.name ?? placeholder}</span>
+                <span className="text-muted-foreground truncate text-[11px]">{value ? `${value.area} · ${value.zone}` : 'Not found: click to search'}</span>
               </span>
-            </span>
-            <Search className="ml-auto opacity-50" />
-          </Button>
+            </Button>
+          ) : (
+            <Button
+              id={id}
+              variant="outline"
+              role="combobox"
+              aria-expanded={open}
+              className="h-auto min-h-11 flex-1 justify-start gap-3 px-2.5 py-1.5 text-left font-normal"
+            >
+              <span
+                className={cn(
+                  'grid size-7 shrink-0 place-items-center rounded-full text-sm font-bold',
+                  badge === 'A' ? 'bg-brand text-brand-foreground ring-2 ring-foreground' : 'bg-sign text-white',
+                )}
+              >
+                {badge}
+              </span>
+              <span className="grid min-w-0">
+                <span className="truncate text-[15px] font-semibold">{value?.name ?? placeholder}</span>
+                <span className="text-muted-foreground truncate text-xs">{value ? `${value.area} · zone ${value.zone}` : 'Search for a place'}</span>
+              </span>
+              <Search className="ml-auto opacity-50" />
+            </Button>
+          )}
         </PopoverTrigger>
         <PopoverContent className="w-(--radix-popover-trigger-width) min-w-80 p-0" align="start">
           <Command shouldFilter={false}>
@@ -100,6 +132,19 @@ export function PlaceSearch({
             {state === 'ready' && open ? <GooglePlaceSuggestions query={q} onResults={onResults} /> : null}
             <CommandList className="max-h-80">
               <CommandEmpty>No match. Paste coordinates or a Google Maps link, or pick on the map.</CommandEmpty>
+              {homes.length ? (
+                <CommandGroup heading="Company addresses">
+                  {homes.map((e, i) => (
+                    <CommandItem key={`h${i}`} value={`h-${i}`} onSelect={() => pick({ ...e.loc })}>
+                      <Building2 />
+                      <span className="grid min-w-0">
+                        <span className="truncate">{e.loc.name}</span>
+                        <span className="text-muted-foreground truncate text-xs">{e.label} · {e.loc.area}</span>
+                      </span>
+                    </CommandItem>
+                  ))}
+                </CommandGroup>
+              ) : null}
               {coords ? (
                 <CommandGroup heading="Coordinates">
                   <CommandItem value="coords" onSelect={() => pick(pinLoc(coords))}>
@@ -164,7 +209,7 @@ export function PlaceSearch({
           </Command>
         </PopoverContent>
       </Popover>
-      <Button
+      {onPickOnMap && <Button
         type="button"
         variant={picking ? 'default' : 'outline'}
         size="icon-lg"
@@ -175,7 +220,7 @@ export function PlaceSearch({
         title="Pick on the map"
       >
         <Crosshair />
-      </Button>
+      </Button>}
     </div>
   )
 }

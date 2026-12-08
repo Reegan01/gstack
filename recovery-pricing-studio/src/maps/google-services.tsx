@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { useMapsLibrary } from '@vis.gl/react-google-maps'
 import { nearestZone } from '@/domain/geo'
-import type { LatLng, Loc, RoadRoute } from '@/domain/types'
+import type { LatLng, Loc, RoadLegs, RoadRoute } from '@/domain/types'
 import { useRoute } from './maps'
 
 const cache = new Map<string, RoadRoute>()
@@ -95,6 +95,80 @@ export function useZoneMatrix() {
       return out
     },
     [routes],
+  )
+}
+
+export interface LegJob {
+  id: string
+  depot: LatLng
+  from: LatLng
+  to: LatLng
+}
+
+/**
+ * Measures many yard → pickup → drop → yard loops with the Routes API (three at a time) and
+ * reports each as soon as it lands, so a long route sheet fills in progressively.
+ */
+export function useRouteBatch() {
+  const routes = useMapsLibrary('routes')
+  return React.useCallback(
+    async (jobs: LegJob[], onRow: (id: string, legs: RoadLegs | null, done: number) => void, signal?: AbortSignal) => {
+      if (!routes) throw new Error('Routes library not loaded yet')
+      let next = 0
+      let done = 0
+      const worker = async () => {
+        while (next < jobs.length && !signal?.aborted) {
+          const j = jobs[next++]
+          let legs: RoadLegs | null = null
+          try {
+            const { routes: rs } = await routes.Route.computeRoutes({
+              origin: ll(j.depot),
+              destination: ll(j.depot),
+              intermediates: [{ location: ll(j.from) }, { location: ll(j.to) }],
+              travelMode: 'DRIVING',
+              // Price lists are planned for typical traffic, not the traffic of this minute.
+              routingPreference: 'TRAFFIC_UNAWARE',
+              extraComputations: ['TOLLS'],
+              region: 'ae',
+              fields: ['legs', 'durationMillis', 'travelAdvisory'],
+            })
+            const r = rs?.[0]
+            const km = (i: number) => (r?.legs?.[i]?.distanceMeters ?? 0) / 1000
+            if (r?.legs?.length === 3) {
+              legs = { dead: km(0), km: km(1), ret: km(2), mins: (r.durationMillis ?? 0) / 60000, tollAed: moneyToAed(r.travelAdvisory?.tollInfo?.estimatedPrices) }
+            }
+          } catch {
+            legs = null
+          }
+          onRow(j.id, legs, ++done)
+        }
+      }
+      await Promise.all([worker(), worker(), worker()])
+    },
+    [routes],
+  )
+}
+
+/** Finds a free-text place ("Karama, near ADCB metro") with Places text search, restricted to the UAE. */
+export function usePlaceTextSearch() {
+  const places = useMapsLibrary('places')
+  return React.useCallback(
+    async (text: string): Promise<Loc | null> => {
+      if (!places) throw new Error('Places library not loaded yet')
+      const { places: found } = await places.Place.searchByText({
+        textQuery: text,
+        fields: ['displayName', 'location', 'formattedAddress'],
+        locationRestriction: { south: 22.6, west: 51.5, north: 26.1, east: 56.4 },
+        maxResultCount: 1,
+        region: 'ae',
+      })
+      const p = found?.[0]
+      const loc = p?.location
+      if (!p || !loc) return null
+      const pt = { lat: loc.lat(), lng: loc.lng() }
+      return { name: text, area: p.formattedAddress ?? p.displayName ?? 'Google Places', zone: nearestZone(pt), placeId: p.id, ...pt }
+    },
+    [places],
   )
 }
 

@@ -17,6 +17,9 @@ export interface RouteMapProps {
   traffic: boolean
   onToggle: (k: 'zones' | 'traffic') => void
   freeKm: number
+  /** Other routes of a price list, drawn faint; clicking one selects it. */
+  others?: { id: string; from: LatLng; to: LatLng }[]
+  onOther?: (id: string) => void
 }
 
 /** Google map when Maps is live, the drawn offline map otherwise. */

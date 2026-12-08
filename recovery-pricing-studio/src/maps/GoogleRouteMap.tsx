@@ -20,7 +20,7 @@ import { hull, inflate } from '@/domain/geo'
 import type { LatLng } from '@/domain/types'
 import { gmapsDir } from '@/lib/format'
 import { useReverseGeocode } from './google-services'
-import { MAP_ID } from './maps'
+import { useMaps } from './maps'
 import type { RouteMapProps } from './RouteMap'
 
 const UAE_BOUNDS = { north: 26.3, south: 22.5, east: 56.6, west: 51.4 }
@@ -59,13 +59,14 @@ const zonePolys = ZONES.map((z, i) => ({
 
 /** Live Google map: Map, AdvancedMarker + Pin, InfoWindow, Polyline, Polygon, Circle, MapControl, traffic layer. */
 export function GoogleRouteMap(p: RouteMapProps) {
-  const { from, to, depot, tow, own, route, pick, onPick, zones, traffic, onToggle, freeKm } = p
+  const { from, to, depot, tow, own, route, pick, onPick, zones, traffic, onToggle, freeKm, others, onOther } = p
   const [info, setInfo] = React.useState<'from' | 'to' | 'depot' | null>(null)
   const [aRef, aMarker] = useAdvancedMarkerRef()
   const [bRef, bMarker] = useAdvancedMarkerRef()
   const [yRef, yMarker] = useAdvancedMarkerRef()
   const geocode = useReverseGeocode()
   const [refit, setRefit] = React.useState(0)
+  const { mapId } = useMaps()
 
   const pts = [from, ...(tow ? [to] : []), ...(own ? [depot] : [])]
   const fitKey = `${pts.map((x) => `${x.lat},${x.lng}`).join('|')}|${refit}`
@@ -76,7 +77,7 @@ export function GoogleRouteMap(p: RouteMapProps) {
 
   return (
     <Map
-      mapId={MAP_ID}
+      mapId={mapId}
       defaultBounds={UAE_BOUNDS}
       gestureHandling="greedy"
       clickableIcons={false}
@@ -103,6 +104,19 @@ export function GoogleRouteMap(p: RouteMapProps) {
             </AdvancedMarker>
           </React.Fragment>
         ))}
+
+      {others?.map((o) => (
+        <Polyline
+          key={o.id}
+          path={[o.from, o.to]}
+          geodesic
+          strokeColor="#0b5cad"
+          strokeOpacity={0.35}
+          strokeWeight={3}
+          clickable={!!onOther}
+          onClick={() => onOther?.(o.id)}
+        />
+      ))}
 
       {!tow && <Circle center={depot} radius={freeKm * 1000} strokeColor="#0b5cad" strokeOpacity={0.6} strokeWeight={1} fillColor="#0b5cad" fillOpacity={0.06} clickable={false} />}
 
@@ -135,7 +149,7 @@ export function GoogleRouteMap(p: RouteMapProps) {
         <InfoWindow
           anchor={info === 'from' ? aMarker : info === 'to' ? bMarker : yMarker}
           onCloseClick={() => setInfo(null)}
-          headerContent={<b className="font-heading text-base">{info === 'from' ? from.name : info === 'to' ? to.name : depot.name}</b>}
+          headerContent={<b className="text-base">{info === 'from' ? from.name : info === 'to' ? to.name : depot.name}</b>}
         >
           <div className="grid gap-1 text-[13px] text-neutral-800">
             <span>

@@ -25,26 +25,38 @@ export function setMapsKey(k: string) {
 }
 export const keyFromEnv = () => !!import.meta.env.VITE_GOOGLE_MAPS_API_KEY
 
-export const MAP_ID = (import.meta.env.VITE_GOOGLE_MAPS_MAP_ID as string | undefined) || 'DEMO_MAP_ID'
+const ENV_MAP_ID = (import.meta.env.VITE_GOOGLE_MAPS_MAP_ID as string | undefined) || 'DEMO_MAP_ID'
 
 export type MapsState = 'off' | 'loading' | 'ready' | 'failed'
-const MapsCtx = React.createContext<{ state: MapsState; key: string }>({ state: 'off', key: '' })
+interface MapsInfo {
+  state: MapsState
+  key: string
+  mapId: string
+  /** True when the host app passed the key, so the in-studio key setting is hidden */
+  hostKey: boolean
+}
+const MapsCtx = React.createContext<MapsInfo>({ state: 'off', key: '', mapId: ENV_MAP_ID, hostKey: false })
 export const useMaps = () => React.useContext(MapsCtx)
 
-function StatusBridge({ k, children }: { k: string; children: React.ReactNode }) {
+function StatusBridge({ info, children }: { info: Omit<MapsInfo, 'state'>; children: React.ReactNode }) {
   const s = useApiLoadingStatus()
   const state: MapsState =
     s === APILoadingStatus.LOADED ? 'ready' : s === APILoadingStatus.FAILED || s === APILoadingStatus.AUTH_FAILURE ? 'failed' : 'loading'
-  return <MapsCtx.Provider value={{ state, key: k }}>{children}</MapsCtx.Provider>
+  return <MapsCtx.Provider value={{ ...info, state }}>{children}</MapsCtx.Provider>
 }
 
-/** Loads Google Maps (Places, Routes, Geocoding, Marker) when a key is configured; otherwise the studio runs on its offline map. */
-export function MapsProvider({ children }: { children: React.ReactNode }) {
-  const k = React.useMemo(getMapsKey, [])
-  if (!k) return <MapsCtx.Provider value={{ state: 'off', key: '' }}>{children}</MapsCtx.Provider>
+/**
+ * Loads Google Maps (Places, Routes, Geocoding, Marker). Key order: the host app's `apiKey` prop,
+ * then VITE_GOOGLE_MAPS_API_KEY, then a key saved in the studio's settings. Without one the studio
+ * runs on its offline map with estimated distances.
+ */
+export function MapsProvider({ apiKey, mapId, children }: { apiKey?: string; mapId?: string; children: React.ReactNode }) {
+  const k = React.useMemo(() => apiKey || getMapsKey(), [apiKey])
+  const info = { key: k, mapId: mapId || ENV_MAP_ID, hostKey: !!apiKey }
+  if (!k) return <MapsCtx.Provider value={{ ...info, state: 'off' }}>{children}</MapsCtx.Provider>
   return (
     <APIProvider apiKey={k} libraries={['places', 'routes', 'geocoding', 'marker']} region="AE" language="en">
-      <StatusBridge k={k}>{children}</StatusBridge>
+      <StatusBridge info={info}>{children}</StatusBridge>
     </APIProvider>
   )
 }
