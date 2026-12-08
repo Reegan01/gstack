@@ -35,25 +35,25 @@ export async function copyText(text: string): Promise<boolean> {
 }
 
 interface DownloadsApi {
-  save: (r: { filename: string; data: string }) => Promise<unknown>
+  save: (r: { filename: string; data: string | Blob }) => Promise<unknown>
 }
 type ClaudeHost = { use?: (n: string) => Promise<DownloadsApi | null> }
 
-/** Saves a text file: uses the Claude artifact downloads capability when hosted there, else a normal download. */
-export async function saveFile(filename: string, text: string): Promise<boolean> {
+/** Saves a file (text or binary): uses the Claude artifact downloads capability when hosted there, else a normal download. */
+export async function saveFile(filename: string, data: string | Blob): Promise<boolean> {
   const host = (window as unknown as { claude?: ClaudeHost }).claude
   if (host?.use) {
     try {
       const dl = await host.use('downloads')
       if (dl) {
-        await dl.save({ filename, data: text })
+        await dl.save({ filename, data })
         return true
       }
     } catch {
       return false
     }
   }
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }))
+  const url = URL.createObjectURL(typeof data === 'string' ? new Blob([data], { type: 'text/plain;charset=utf-8' }) : data)
   const a = Object.assign(document.createElement('a'), { href: url, download: filename })
   document.body.append(a)
   a.click()
