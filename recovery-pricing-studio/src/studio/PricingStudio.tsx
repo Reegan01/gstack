@@ -3,6 +3,9 @@ import { Toaster } from '@/components/ui/sonner'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import type { StudioData } from '@/domain/types'
+import { ClientPortal } from '@/features/deals/ClientPortal'
+import { DealsContext, type DealApi } from '@/features/deals/deal-io'
+import { DealsView } from '@/features/deals/DealsView'
 import { FuelMarketView } from '@/features/fuel/FuelMarketView'
 import { PartiesView } from '@/features/parties/PartiesView'
 import { PlannerView } from '@/features/planner/PlannerView'
@@ -15,6 +18,7 @@ import { useData, useStudio } from '@/store/studio'
 
 export const STUDIO_VIEWS = [
   { id: 'route-planner', label: 'Route price lists', render: () => <PlannerView /> },
+  { id: 'negotiations', label: 'Client negotiations', render: () => <DealsView /> },
   { id: 'quote', label: 'Quote', render: () => <QuoteView /> },
   { id: 'price-lists', label: 'Rate cards', render: () => <PriceListsView /> },
   { id: 'parties', label: 'Clients & partners', render: () => <PartiesView /> },
@@ -48,6 +52,38 @@ export interface PricingStudioProps {
   header?: boolean
   title?: string
   className?: string
+  /**
+   * Page where clients open negotiation links (the link is this URL + #deal=…). Default: the current page.
+   * Point it at a public route of your app that renders <NegotiationPortal />.
+   */
+  portalUrl?: string
+  /** Backend for negotiations; without it the whole price list travels inside each link. */
+  dealApi?: DealApi
+  /**
+   * Show the client portal when the URL holds #deal= or #deal-id=. Default: on with routing 'hash'.
+   * Hosts with their own router can render <NegotiationPortal /> on a public route instead.
+   */
+  portal?: boolean
+}
+
+/** Reads #deal=… / #deal-id=… from the address and follows changes. */
+export function usePortalHash(enabled: boolean) {
+  const read = () => {
+    if (!enabled || typeof location === 'undefined') return null
+    const c = location.hash.match(/^#deal=([A-Za-z0-9._-]+)/)
+    if (c) return { code: c[1] }
+    const i = location.hash.match(/^#deal-id=([A-Za-z0-9_-]+)/)
+    return i ? { id: i[1] } : null
+  }
+  const [v, setV] = React.useState(read)
+  React.useEffect(() => {
+    if (!enabled) return
+    const on = () => setV(read())
+    addEventListener('hashchange', on)
+    return () => removeEventListener('hashchange', on)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enabled])
+  return v
 }
 
 function useHashView(enabled: boolean, ids: StudioView[], fallback: StudioView): [StudioView, (v: StudioView) => void] {
@@ -118,8 +154,13 @@ export function PricingStudio({
   header = true,
   title = 'Recovery pricing studio',
   className,
+  portalUrl,
+  dealApi,
+  portal,
 }: PricingStudioProps) {
   useHostData(initialData, onChange, storageKey)
+  const link = usePortalHash(portal ?? routing === 'hash')
+  const deals = React.useMemo(() => ({ portalUrl, api: dealApi }), [portalUrl, dealApi])
   const shown = React.useMemo(() => STUDIO_VIEWS.filter((v) => !views || views.includes(v.id)), [views])
   const ids = React.useMemo(() => shown.map((v) => v.id), [shown])
   const [own, setOwn] = useHashView(routing === 'hash' && controlled === undefined, ids, defaultView ?? ids[0])
@@ -131,7 +172,11 @@ export function PricingStudio({
   return (
     <div className={cn('rps-root bg-background text-foreground @container font-sans', dark && 'dark', className)}>
       <MapsProvider apiKey={mapsApiKey} mapId={mapId}>
+        <DealsContext.Provider value={deals}>
         <TooltipProvider>
+          {link ? (
+            <ClientPortal code={link.code} id={link.id} />
+          ) : (
           <Tabs value={view} onValueChange={(v) => setView(v as StudioView)} className="gap-0">
             <div className="flex flex-wrap items-end gap-x-6 gap-y-2 border-b px-4 pt-3">
               {header && (
@@ -161,8 +206,46 @@ export function PricingStudio({
               ))}
             </div>
           </Tabs>
+          )}
           <Toaster position="bottom-center" />
         </TooltipProvider>
+        </DealsContext.Provider>
+      </MapsProvider>
+    </div>
+  )
+}
+
+export interface NegotiationPortalProps {
+  /** Packet code from a #deal= link; read from the address when omitted. */
+  code?: string
+  /** Deal id from a #deal-id= link (needs dealApi); read from the address when omitted. */
+  id?: string
+  dealApi?: DealApi
+  mapsApiKey?: string
+  mapId?: string
+  theme?: PricingStudioProps['theme']
+  className?: string
+}
+
+/**
+ * The client-facing page on its own, for a public route of the host app. It shows only the
+ * negotiation itself: no costs, margins or other studio data.
+ */
+export function NegotiationPortal({ code, id, dealApi, mapsApiKey, mapId, theme = 'inherit', className }: NegotiationPortalProps) {
+  const fromHash = usePortalHash(code === undefined && id === undefined)
+  const deals = React.useMemo(() => ({ api: dealApi }), [dealApi])
+  const sysDark = useSystemDark(theme === 'system')
+  const dark = theme === 'dark' || (theme === 'system' && sysDark)
+  const link = code || id ? { code, id } : fromHash
+  return (
+    <div className={cn('rps-root bg-background text-foreground @container font-sans', dark && 'dark', className)}>
+      <MapsProvider apiKey={mapsApiKey} mapId={mapId}>
+        <DealsContext.Provider value={deals}>
+          <TooltipProvider>
+            {link ? <ClientPortal code={link.code} id={link.id} /> : <p className="text-muted-foreground p-6">Open the link you received to see your price list.</p>}
+            <Toaster position="bottom-center" />
+          </TooltipProvider>
+        </DealsContext.Provider>
       </MapsProvider>
     </div>
   )
