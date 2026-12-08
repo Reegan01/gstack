@@ -5,6 +5,7 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import type { StudioData } from '@/domain/types'
 import { ClientPortal } from '@/features/deals/ClientPortal'
 import { DealsContext, type DealApi } from '@/features/deals/deal-io'
+import { AreaCardsView } from '@/features/areas/AreaCardsView'
 import { DealsView } from '@/features/deals/DealsView'
 import { FuelMarketView } from '@/features/fuel/FuelMarketView'
 import { PartiesView } from '@/features/parties/PartiesView'
@@ -21,6 +22,7 @@ export const STUDIO_VIEWS = [
   { id: 'negotiations', label: 'Client negotiations', render: () => <DealsView /> },
   { id: 'quote', label: 'Quote', render: () => <QuoteView /> },
   { id: 'price-lists', label: 'Rate cards', render: () => <PriceListsView /> },
+  { id: 'area-prices', label: 'Area prices', render: () => <AreaCardsView /> },
   { id: 'parties', label: 'Clients & partners', render: () => <PartiesView /> },
   { id: 'fuel-market', label: 'Fuel, market & settings', render: () => <FuelMarketView /> },
 ] as const

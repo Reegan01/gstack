@@ -206,7 +206,7 @@ function Providers() {
               <TableHead>Provider</TableHead>
               <TableHead>Truck base</TableHead>
               <TableHead>Coverage</TableHead>
-              <TableHead>Buy rates</TableHead>
+              <TableHead>Buy rates (area prices, then zone list)</TableHead>
               <TableHead className="text-right">Response min</TableHead>
               <TableHead className="text-right">Rating</TableHead>
               <TableHead className="text-right">Jobs won</TableHead>
@@ -229,7 +229,18 @@ function Providers() {
                     <ZonePicker value={p.zones} onChange={(z) => update((x) => void (x.providers[i].zones = z))} />
                   </TableCell>
                   <TableCell className="min-w-52">
-                    <SimpleSelect aria-label="Buy rates" value={p.list} className="h-9" onChange={(v) => update((x) => void (x.providers[i].list = v))} options={lists.length ? lists : [{ value: p.list, label: 'Standard rates' }]} />
+                    <div className="grid gap-1">
+                      <SimpleSelect aria-label="Area prices" value={p.card ?? 'none'} className="h-9" options={[{ value: 'none', label: 'No area prices' }, ...d.cards.map((c) => ({ value: c.id, label: c.name }))]}
+                        onChange={(v) => update((x) => {
+                          const id = v === 'none' ? null : v
+                          for (const c of x.cards) if (c.provider === p.id && c.id !== id) c.provider = ''
+                          for (const o of x.providers) if (id && o.card === id) o.card = null
+                          x.providers[i].card = id
+                          const c = x.cards.find((y) => y.id === id)
+                          if (c) c.provider = p.id
+                        })} />
+                      <SimpleSelect aria-label="Buy rates" value={p.list} className="h-9" onChange={(v) => update((x) => void (x.providers[i].list = v))} options={lists.length ? lists : [{ value: p.list, label: 'Standard rates' }]} />
+                    </div>
                   </TableCell>
                   <TableCell>
                     <NumInput aria-label="Response minutes" value={p.resp} className="ml-auto block h-9 w-20 text-right" onCommit={(v) => update((x) => void (x.providers[i].resp = Number(v) || 0))} />
