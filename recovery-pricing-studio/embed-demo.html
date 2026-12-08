@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Embed demo: pricing studio inside a host app</title>
+    <style>
+      /* A host app with its own look: the studio must not restyle this. */
+      body { margin: 0; font-family: Georgia, serif; background: #f3f1ec; }
+      .host-nav { background: #23395d; color: #fff; padding: 12px 20px; }
+      .host-layout { display: grid; grid-template-columns: 220px 1fr; min-height: 100vh; }
+      .host-side { background: #e7e3da; padding: 16px; }
+      .host-side button { font: inherit; padding: 6px 10px; margin: 4px 0; }
+    </style>
+  </head>
+  <body>
+    <div class="host-nav">Host application · Dispatch</div>
+    <div class="host-layout">
+      <aside class="host-side">
+        <p>Host sidebar</p>
+        <button id="to-quote">Open quote</button>
+      </aside>
+      <main id="pricing"></main>
+    </div>
+    <script type="module">
+      import { mount } from '/src/embed.tsx'
+      const studio = mount(document.getElementById('pricing'), {
+        header: false,
+        storageKey: null,
+        onChange: (d) => (window.__lastSave = d),
+        // mapsApiKey: 'your browser key',
+      })
+      document.getElementById('to-quote').onclick = () => studio.update({ view: 'quote' })
+    </script>
+  </body>
+</html>

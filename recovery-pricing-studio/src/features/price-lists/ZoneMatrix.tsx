@@ -159,7 +159,7 @@ export function ZoneMatrix({ L, li }: { L: PriceList; li: number }) {
             {ZONES.map((a) => (
               <tr key={a.id} className="border-t">
                 <th className="bg-card sticky left-0 z-10 px-2 py-1 text-left font-semibold whitespace-nowrap" title={a.name}>
-                  {a.id} <span className="text-muted-foreground hidden font-normal xl:inline">{a.name}</span>
+                  {a.id} <span className="text-muted-foreground hidden font-normal @6xl:inline">{a.name}</span>
                 </th>
                 {ZONES.map((b) => (
                   <td key={b.id} className="p-0.5 text-right">

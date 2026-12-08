@@ -31,13 +31,12 @@ export function Ticket({ q, route }: { q: QuoteResult; route: RoadRoute | null }
   }
 
   return (
-    <section aria-label="Quote" className="bg-card overflow-hidden rounded-xl border-2 border-foreground">
-      <header className="bg-brand text-brand-foreground flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 pt-3 pb-2.5">
-        <h2 className="font-heading text-[26px] leading-none font-bold">Quote {ref}</h2>
+    <section aria-label="Quote" className="bg-card overflow-hidden rounded-lg border">
+      <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b px-4 pt-3 pb-2.5">
+        <h2 className="text-xl leading-none font-semibold">Quote {ref}</h2>
         <span className="text-sm font-semibold">{q.price.basis}</span>
       </header>
-      <div className="chevron h-1.5" aria-hidden />
-      <div className="px-4 pt-2">
+            <div className="px-4 pt-2">
         <p className="text-muted-foreground mb-1 text-sm">
           {sv.name} · {CLASS_NAME[j.cls]}
           {j.plate ? ` · ${j.plate}` : ''}
@@ -68,12 +67,12 @@ export function Ticket({ q, route }: { q: QuoteResult; route: RoadRoute | null }
           </tbody>
         </table>
       </div>
-      <div className="mt-2 flex items-end justify-between gap-3 border-t-2 border-foreground px-4 py-3">
+      <div className="mt-2 flex items-end justify-between gap-3 border-t px-4 py-3">
         <div className="grid">
           <span className="text-muted-foreground text-sm font-semibold">Total to {q.client ? q.client.name : 'customer'}</span>
           <span className="text-muted-foreground text-xs">{q.client ? termsLabel(q.list.terms || q.client.terms) : 'Cash or card on completion'}</span>
         </div>
-        <b className="font-heading text-[clamp(34px,4vw,46px)] leading-none font-bold whitespace-nowrap tabular-nums">{aed(q.price.total, 2)}</b>
+        <b className="text-3xl leading-none font-semibold whitespace-nowrap tabular-nums">{aed(q.price.total, 2)}</b>
       </div>
       {(q.price.note || q.credit?.over) && (
         <div className="grid gap-2 px-4 pb-2">
@@ -139,9 +138,9 @@ function JobSheet({ q, route, quoteNo, text }: { q: QuoteResult; route: RoadRout
           <FileText /> Job sheet
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-2xl">
+      <DialogContent className="max-h-[90svh] overflow-y-auto @xl:max-w-2xl">
         <DialogHeader>
-          <DialogTitle className="font-heading text-2xl">
+          <DialogTitle className="text-lg font-semibold">
             {d.settings.company} · Job sheet {quoteNo}
           </DialogTitle>
         </DialogHeader>

@@ -1,6 +1,6 @@
 # Recovery Pricing Studio
 
-A pricing workbench for a UAE vehicle recovery company. Dispatchers quote jobs from A to B with a live map, and sales builds the rate cards that corporate clients, service providers and referral partners work from. No login: data lives in the browser (with JSON backup/restore).
+A pricing workbench for a UAE vehicle recovery company. Sales builds route price lists for corporate clients on Google Maps, with every cost fact and the expected profit per route; dispatchers quote single jobs; rate cards cover service providers and referral partners. No login. Plain styling, built to embed in another app.
 
 Built with React 19, TypeScript, Vite, Tailwind v4, shadcn/ui (Radix) and `@vis.gl/react-google-maps`.
 
@@ -11,9 +11,34 @@ npm install
 cp .env.example .env.local   # optional: add a Google Maps key
 npm run dev                  # http://localhost:5173
 npm run build                # static site in dist/, deployable anywhere
+npm run build:lib            # embeddable package in dist-lib/ (pricing-studio.js + style.css)
 ```
 
-Without a key the studio runs on a drawn UAE map with estimated road distances (straight line × road factor). With a key, it switches to Google for search, routing, traffic and tolls. The key can also be pasted in **Fuel & market → Settings** at runtime.
+Google Maps is the planning surface: with a key, every pickup and drop-off comes from Google Places, every route is measured on Google roads (yard → pickup → drop → yard, with toll estimates) and drawn on the live map. Key order: the host app's `mapsApiKey` prop, then `VITE_GOOGLE_MAPS_API_KEY`, then a key pasted in **Fuel, market & settings**. Without a key the studio falls back to a drawn UAE map with estimated distances (straight line × road factor), so it never stops working.
+
+## Embed it in your app
+
+```tsx
+import { PricingStudio } from './dist-lib/pricing-studio.js'   // React 19 is a peer dependency
+import './dist-lib/style.css'
+
+<PricingStudio
+  mapsApiKey={GOOGLE_KEY}            // browser key, referrer-restricted
+  initialData={savedFromYourBackend}  // optional
+  onChange={(data) => save(data)}     // full dataset after every change
+  storageKey={null}                   // null: no localStorage, your backend owns the data
+  views={['route-planner', 'quote']}  // optional subset / order of sections
+  header={false}                      // hide the studio title row
+  theme="inherit"                     // follow the host's .dark class
+/>
+```
+
+Non-React hosts: `const s = mount(el, props); s.update({ view: 'quote' }); s.unmount()`. See `embed-demo.html` (run `npm run dev`, open `/embed-demo.html`).
+
+- **No global CSS**: the embed stylesheet has no page-wide reset; a reset scoped to `.rps-root` and the studio's popovers replaces it, so the host page keeps its own look.
+- **Theme with CSS variables** on `:root` or `.rps-root`: `--studio-font` (defaults to the host's font), `--primary`, `--radius`, `--border`, `--sign` (accent), `--good`, `--destructive`, and the rest of the shadcn tokens.
+- **Responsive to its container, not the window**: layouts use container queries, so the studio fits a side panel or a full page.
+- Exports for your own code: `rowPrice`, `sheetSummary`, `optimise`, `retention`, `seedData`, `normalise`, and every data type.
 
 ### Google Cloud setup
 
@@ -37,9 +62,10 @@ For production, create a Map ID (vector) and set `VITE_GOOGLE_MAPS_MAP_ID`; `DEM
 
 | Section | What it does |
 |---|---|
+| **Route price lists** | The builder. Plan routes on Google Maps (Places search, client and provider addresses, or click the map) and see each route's full cost build-up and profit before adding it. Costing & profit table per route: tow km and source, expected empty km and backhaul, diesel litres and AED, crew, wear, overhead, cost, market, client's current price, distance band, proposed price, change, profit per job now → new, margin, monthly profit, retention. KPIs, emirate-to-emirate matrix. Excel/CSV template out, client's filled list back in, proposal (Excel/CSV/cover email) and internal costing out. Accepted lists feed quotes automatically. |
 | **Quote** | Service and vehicle class, pickup / drop-off search, dispatch yard, night / weekend / priority / basement, waiting, tolls, bill-to, own fleet or provider, referral partner. Shows the route, an itemised ticket with VAT, job economics (fuel, crew, wear, overhead or provider price, commission, margin vs target) and a market check. Save, copy, WhatsApp, Google Maps, job sheet. Saved-quote log with win rate and won margin. |
 | **Price lists** | Standard retail, corporate sell lists and provider buy lists. Terms (validity, payment terms, adjustment %, rounding, fuel clause), per-class rate table vs market, a 10×10 zone matrix with agreed overrides coloured by market position or own-fleet margin, and a rate-card preview with copy / CSV export. |
-| **Clients & partners** | Corporate clients on credit (TRN, list, terms, limit, outstanding, available), service providers (coverage zones, buy list, response, rating), referral partners (% or fixed commission, jobs and commission owed from won quotes). |
+| **Clients & partners** | Corporate clients on credit (company address, TRN, list, terms, limit, outstanding, available), service providers (truck base, coverage zones, buy list, response, rating), referral partners (% or fixed commission, jobs and commission owed from won quotes). |
 | **Fuel & market** | Official UAE fuel prices by month (Dec 2026 diesel AED 4.24, Nov 4.75), fuel-clause monitor across all lists, own-fleet cost model, market reference ranges, settings, yards, Maps key and data backup. |
 
 ## Pricing model
@@ -53,3 +79,25 @@ For production, create a Map ID (vector) and set `VITE_GOOGLE_MAPS_MAP_ID`; `DEM
 - **Market**: per-class call-out and per-km ranges (sample values; replace with your own survey).
 
 Sample clients, partners, rates and market ranges are examples. Fuel prices for Nov and Dec 2026 are the published UAE rates.
+
+## Route price-list algorithm
+
+`src/domain/planner.ts` and `src/domain/optimizer.ts`, pure TypeScript.
+
+**Cost per route (activity-based).** The truck starts at the nearest company yard, or at the provider's base when the list is subcontracted (then their agreed price is the cost). Distance is Google driven km (or a manual override, or an estimate). Cost = diesel (km × L/100 km × official price) + crew hours + wear per km + overhead + service handling. The empty return is costed as **expected** km: `return km × (1 − backhaul)`.
+
+**Backhaul.** Pickups on the same list within 15 km of a route's drop-off arrive as a Poisson stream of `jobs per month ÷ 22` a day. Only about a quarter of the day is a usable window, so `P(return load) = 1 − e^(−rate × 0.25)`, capped at 50%.
+
+**Emirates.** Each end is classified by emirate (from its address, else its zone). Routes between emirates can carry an extra increase, the proposal is grouped by emirate pair, and the planner shows an emirate-to-emirate price matrix.
+
+**Three ways to price a list:**
+
+1. *Raise current prices by distance*: current × (1 + band % + between-emirates %), never below the minimum margin.
+2. *Cost plus expected margin*: cost ÷ (1 − margin) for every route.
+3. *Smart: best expected profit*. For each route choose the price `p` that maximises
+   `jobs × retention(x) × (p − cost)`, with `x` the increase on the current price (or on the market median for a new route).
+   `retention(x)` is a logistic acceptance curve whose 50% point sits at +45% / +30% / +18% for low / medium / high client price sensitivity.
+   The search runs over 0.5% steps up to the route's band cap, below the market high, and never under the minimum margin.
+   One list-wide rule couples the routes: the job-weighted average increase stays under a limit. This is solved with a Lagrange multiplier λ (the cost of one dirham of added revenue), found by bisection. Increases go first where they add the most expected profit per dirham: loss-making routes rise and well-paid routes hold. Each route reports what set its price: best expected profit, band cap, market ceiling, list average cap or minimum margin.
+
+On the sample list at medium sensitivity, smart pricing gives AED 16,834 expected monthly profit against AED 15,621 for flat band increases (+7.8%) with the same band caps and no list-average limit. The default 15% list-average limit gives AED 16,071 (+2.9%) while keeping the overall increase lower (+20.9% vs +21.6% revenue).

@@ -1,0 +1,59 @@
+/*
+ * Embeddable build: Tailwind theme + utilities WITHOUT the global reset, so the host app's own
+ * styles are untouched. A reset scoped to the studio (and its popovers, which carry data-slot)
+ * replaces it. Theme it by overriding the CSS variables (e.g. --primary, --radius, --studio-font)
+ * on :root or .rps-root.
+ */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "./styles/studio.css";
+
+@layer base {
+  :where(.rps-root, [data-slot], [data-sonner-toaster]),
+  :where(.rps-root, [data-slot], [data-sonner-toaster]) *,
+  :where(.rps-root, [data-slot]) ::before,
+  :where(.rps-root, [data-slot]) ::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    border: 0 solid var(--border);
+    outline-color: color-mix(in oklab, var(--ring) 50%, transparent);
+  }
+  :where(.rps-root) {
+    font-family: var(--studio-font);
+    line-height: 1.5;
+    color: var(--foreground);
+    -webkit-font-smoothing: antialiased;
+  }
+  :where(.rps-root, [data-slot]) :where(button, input, select, textarea) {
+    font: inherit;
+    color: inherit;
+    background-color: transparent;
+    letter-spacing: inherit;
+  }
+  :where(.rps-root, [data-slot]) :where(button, [role='button']) {
+    cursor: pointer;
+  }
+  :where(.rps-root, [data-slot]) :where(h1, h2, h3, h4, h5, h6) {
+    font-size: inherit;
+    font-weight: inherit;
+  }
+  :where(.rps-root, [data-slot]) :where(ol, ul) {
+    list-style: none;
+  }
+  :where(.rps-root, [data-slot]) :where(img, svg, video, canvas) {
+    display: block;
+    vertical-align: middle;
+  }
+  :where(.rps-root, [data-slot]) :where(table) {
+    border-collapse: collapse;
+    text-indent: 0;
+  }
+  :where(.rps-root, [data-slot]) :where(a) {
+    color: inherit;
+    text-decoration: inherit;
+  }
+}

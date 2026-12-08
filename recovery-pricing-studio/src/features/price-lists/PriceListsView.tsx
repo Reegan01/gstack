@@ -51,10 +51,10 @@ export function PriceListsView() {
   }
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,280px)_minmax(0,1fr)] lg:items-start">
+    <div className="grid gap-5 @5xl:grid-cols-[minmax(0,280px)_minmax(0,1fr)] @5xl:items-start">
       <aside className="grid gap-2" aria-label="Price lists">
         <div className="flex items-center justify-between">
-          <h2 className="font-heading text-2xl font-bold">Price lists</h2>
+          <h2 className="text-lg font-semibold">Price lists</h2>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button size="sm">
@@ -77,7 +77,7 @@ export function PriceListsView() {
               aria-pressed={l.id === L.id}
               className={cn(
                 'bg-card hover:border-foreground/40 grid gap-1 rounded-xl border p-3 text-left transition-colors',
-                l.id === L.id && 'border-foreground bg-brand/15 border-2',
+                l.id === L.id && 'border-foreground/60 bg-muted',
               )}
             >
               <span className="flex items-start justify-between gap-2">
@@ -98,7 +98,7 @@ export function PriceListsView() {
 
       <Card className="gap-4">
         <CardHeader className="flex flex-wrap items-center justify-between gap-3">
-          <CardTitle className="font-heading text-3xl font-bold">{L.name}</CardTitle>
+          <CardTitle className="text-2xl font-semibold">{L.name}</CardTitle>
           <div className="flex gap-2">
             <Button variant="outline" size="sm" onClick={() => create(L.kind, L)}>
               <Copy /> Duplicate
@@ -159,8 +159,8 @@ function ListTerms({ L, li }: { L: PriceList; li: number }) {
     L.kind === 'client' ? d.clients.map((c) => ({ value: c.id, label: c.name })) : L.kind === 'provider' ? d.providers.map((p) => ({ value: p.id, label: p.name })) : []
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-      <Field label="List name" htmlFor="ln" className="sm:col-span-2 xl:col-span-1">
+    <div className="grid gap-4 @xl:grid-cols-2 @6xl:grid-cols-3">
+      <Field label="List name" htmlFor="ln" className="@xl:col-span-2 @6xl:col-span-1">
         <Input id="ln" value={L.name} onChange={(e) => set('name', e.target.value)} />
       </Field>
       <Field label="List type" htmlFor="lk">
@@ -227,7 +227,7 @@ function ListTerms({ L, li }: { L: PriceList; li: number }) {
       <Field label="Fuel share of price, %" htmlFor="lsh" hint={fa.on ? `Clause active: prices move ${fmt(fa.ch * L.share, 1)}%` : 'Clause not triggered'}>
         <NumInput id="lsh" value={L.share} min={0} max={100} onCommit={(v) => set('share', Number(v) || 0)} />
       </Field>
-      <Field label="Notes printed on the rate card" htmlFor="lnotes" className="sm:col-span-2 xl:col-span-3">
+      <Field label="Notes printed on the rate card" htmlFor="lnotes" className="@xl:col-span-2 @6xl:col-span-3">
         <Textarea id="lnotes" value={L.notes} rows={3} onChange={(e) => set('notes', e.target.value)} />
       </Field>
     </div>

@@ -98,7 +98,7 @@ export function SimpleSelect<T extends string>({
 }) {
   return (
     <Select value={value} onValueChange={(v) => onChange(v as T)} disabled={disabled}>
-      <SelectTrigger id={id} className={cn('w-full', className)} aria-label={ariaLabel}>
+      <SelectTrigger id={id} className={cn('w-full min-w-0 [&>span]:truncate', className)} aria-label={ariaLabel}>
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent>

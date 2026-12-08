@@ -36,7 +36,7 @@ export function Economics({ q }: { q: QuoteResult }) {
   return (
     <Card className="gap-3">
       <CardHeader>
-        <CardTitle className="font-heading text-xl font-bold">Job economics</CardTitle>
+        <CardTitle className="text-base font-semibold">Job economics</CardTitle>
       </CardHeader>
       <CardContent className="grid gap-1">
         <Row label="Revenue before VAT and tolls" value={q.price.net} strong />
@@ -48,7 +48,7 @@ export function Economics({ q }: { q: QuoteResult }) {
         </div>
         <div className="mt-2 flex items-baseline justify-between gap-3">
           <span className="font-semibold">Gross margin</span>
-          <span className="font-heading text-3xl font-bold tabular-nums whitespace-nowrap">
+          <span className="text-2xl font-semibold tabular-nums whitespace-nowrap">
             {aed(q.margin)} <span className="text-muted-foreground text-xl">{fmt(q.mpct, 1)}%</span>
           </span>
         </div>
@@ -101,7 +101,7 @@ export function MarketCheck({ q }: { q: QuoteResult }) {
   return (
     <Card className="gap-3">
       <CardHeader>
-        <CardTitle className="font-heading text-xl font-bold">Market check</CardTitle>
+        <CardTitle className="text-base font-semibold">Market check</CardTitle>
       </CardHeader>
       <CardContent>
         <p className="text-[15px] font-medium">{verdict}</p>

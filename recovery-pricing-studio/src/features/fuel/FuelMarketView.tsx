@@ -30,11 +30,11 @@ function syncDiesel(x: StudioData) {
 export function FuelMarketView() {
   return (
     <div className="grid gap-5">
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+      <div className="grid gap-5 @6xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
         <FuelPrices />
         <ClauseMonitor />
       </div>
-      <div className="grid gap-5 xl:grid-cols-2">
+      <div className="grid gap-5 @6xl:grid-cols-2">
         <FleetCosts />
         <MarketRefs />
       </div>
@@ -62,7 +62,7 @@ function FuelPrices() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="font-heading text-3xl leading-tight font-bold">
+        <CardTitle className="text-2xl leading-tight font-semibold">
           Diesel AED {cur.d.toFixed(2)}/L in {monthLabel(cur.m)}
           {prev ? (
             <span className={cn('ml-2 text-xl', ch < 0 ? 'text-good' : 'text-destructive')}>
@@ -185,7 +185,7 @@ function ClauseMonitor() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="font-heading text-2xl font-bold">Fuel clause monitor</CardTitle>
+        <CardTitle className="text-lg font-semibold">Fuel clause monitor</CardTitle>
         <CardDescription>Lists with a fuel clause move when diesel leaves their agreed band. Provider buy rates move too, so check both sides.</CardDescription>
       </CardHeader>
       <CardContent className="overflow-x-auto">
@@ -239,7 +239,7 @@ function FleetCosts() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="font-heading text-2xl font-bold">Own-fleet cost model</CardTitle>
+        <CardTitle className="text-lg font-semibold">Own-fleet cost model</CardTitle>
         <CardDescription>What a job costs us with our own truck and crew. Cost per loaded km assumes an empty return leg of the same length.</CardDescription>
       </CardHeader>
       <CardContent className="overflow-x-auto">
@@ -284,7 +284,7 @@ function MarketRefs() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="font-heading text-2xl font-bold">Market reference</CardTitle>
+        <CardTitle className="text-lg font-semibold">Market reference</CardTitle>
         <CardDescription>Typical UAE asking prices used for the market check and matrix colours. Sample ranges: replace them with your own competitor survey.</CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4 overflow-x-auto">
@@ -384,15 +384,15 @@ function SettingsCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="font-heading text-2xl font-bold">Settings</CardTitle>
+        <CardTitle className="text-lg font-semibold">Settings</CardTitle>
         <CardDescription>Company details, pricing defaults, yards, Google Maps and data backup.</CardDescription>
       </CardHeader>
       <CardContent className="grid gap-6">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Field label="Company name on quotes" htmlFor="co" className="sm:col-span-2">
+        <div className="grid gap-4 @xl:grid-cols-2 @5xl:grid-cols-4">
+          <Field label="Company name on quotes" htmlFor="co" className="@xl:col-span-2">
             <Input id="co" value={s.company} onChange={(e) => update((x) => void (x.settings.company = e.target.value))} />
           </Field>
-          <Field label="Company VAT TRN" htmlFor="trn" className="sm:col-span-2">
+          <Field label="Company VAT TRN" htmlFor="trn" className="@xl:col-span-2">
             <Input id="trn" value={s.trn} inputMode="numeric" maxLength={15} onChange={(e) => update((x) => void (x.settings.trn = e.target.value))} />
           </Field>
           {SETTINGS.map((f) => (
@@ -404,7 +404,7 @@ function SettingsCard() {
 
         <div className="grid gap-3">
           <div className="flex items-center justify-between">
-            <h3 className="font-heading text-xl font-bold">Dispatch yards</h3>
+            <h3 className="text-base font-semibold">Dispatch yards</h3>
             <Button variant="outline" size="sm" onClick={() => update((x) => void x.depots.push({ id: uid('d'), name: 'New yard', lat: 25.2, lng: 55.3 }))}>
               <Plus /> Add yard
             </Button>
@@ -453,22 +453,21 @@ function SettingsCard() {
           </div>
         </div>
 
-        <div className="grid gap-3 lg:grid-cols-2">
+        <div className="grid gap-3 @5xl:grid-cols-2">
           <div className="grid content-start gap-2">
-            <h3 className="font-heading text-xl font-bold">
+            <h3 className="text-base font-semibold">
               Google Maps{' '}
               <Badge variant={maps.state === 'ready' ? 'default' : maps.state === 'failed' ? 'destructive' : 'secondary'} className="ml-1 align-middle font-sans">
                 {maps.state === 'ready' ? 'Live' : maps.state === 'failed' ? 'Failed to load' : maps.state === 'loading' ? 'Loading' : 'Off'}
               </Badge>
             </h3>
             <p className="text-muted-foreground text-sm">
-              Enable Maps JavaScript, Places (New), Routes and Geocoding APIs on a browser key restricted to your site's address. A key set as VITE_GOOGLE_MAPS_API_KEY at build time takes
-              priority.
+              Enable Maps JavaScript, Places (New), Routes and Geocoding APIs on a browser key restricted to your site's address. A key passed by the host app or set as VITE_GOOGLE_MAPS_API_KEY takes priority.
             </p>
             <div className="flex gap-2">
-              <Input aria-label="Google Maps API key" value={key} disabled={keyFromEnv()} placeholder="AIza…" onChange={(e) => setKey(e.target.value.trim())} className="font-mono" />
+              <Input aria-label="Google Maps API key" value={key} disabled={keyFromEnv() || maps.hostKey} placeholder="AIza…" onChange={(e) => setKey(e.target.value.trim())} className="font-mono" />
               <Button
-                disabled={keyFromEnv()}
+                disabled={keyFromEnv() || maps.hostKey}
                 onClick={() => {
                   setMapsKey(key)
                   location.reload()
@@ -493,7 +492,7 @@ function DataTools() {
   const dump = () => JSON.stringify(d, null, 2)
   return (
     <div className="grid content-start gap-2">
-      <h3 className="font-heading text-xl font-bold">Data</h3>
+      <h3 className="text-base font-semibold">Data</h3>
       <p className="text-muted-foreground text-sm">Everything is saved in this browser. Export a backup before clearing browser data or to move to another computer.</p>
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" onClick={async () => ((await saveFile('pricing-studio-backup.json', dump())) ? toast.success('Backup saved') : toast.error('Download declined'))}>

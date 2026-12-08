@@ -35,7 +35,7 @@ export function SavedQuotes() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="font-heading text-xl font-bold">Saved quotes</CardTitle>
+        <CardTitle className="text-base font-semibold">Saved quotes</CardTitle>
         <CardAction>
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search quotes" aria-label="Search quotes" className="h-9 w-44" />
         </CardAction>
@@ -45,7 +45,7 @@ export function SavedQuotes() {
           {stats.map(([k, v]) => (
             <div key={k} className="border-l-4 border-brand pl-3">
               <dt className="text-muted-foreground text-sm">{k}</dt>
-              <dd className="font-heading text-2xl font-bold tabular-nums">{v}</dd>
+              <dd className="text-lg font-semibold tabular-nums">{v}</dd>
             </div>
           ))}
         </dl>

@@ -33,12 +33,11 @@ export function RateCard({ L }: { L: PriceList }) {
       </div>
 
       <article className="overflow-hidden rounded-md bg-white text-neutral-900 shadow-[0_1px_0_var(--border),0_12px_32px_rgb(0_0_0/0.12)]">
-        <div className="chevron h-2" aria-hidden />
-        <div className="grid gap-5 p-[clamp(16px,3vw,32px)]">
+                <div className="grid gap-5 p-[clamp(16px,3vw,32px)]">
           <header className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <p className="text-sm font-semibold text-neutral-500">{s.company} · TRN {s.trn}</p>
-              <h3 className="font-heading text-[32px] leading-tight font-bold">{L.kind === 'provider' ? 'Agreed buy rates' : 'Recovery rate card'}</h3>
+              <h3 className="text-2xl leading-tight font-semibold">{L.kind === 'provider' ? 'Agreed buy rates' : 'Recovery rate card'}</h3>
               <p className="text-[15px]">
                 {L.kind === 'provider' ? 'Provider' : 'Prepared for'}: <b>{party?.name ?? 'All walk-in customers'}</b>
               </p>
@@ -85,7 +84,7 @@ export function RateCard({ L }: { L: PriceList }) {
 
           {L.basis === 'zone' && (
             <div className="grid gap-2">
-              <h4 className="font-heading text-xl font-bold">Zone-to-zone prices · {CLASS_NAME[cls]}</h4>
+              <h4 className="text-base font-semibold">Zone-to-zone prices · {CLASS_NAME[cls]}</h4>
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-[13px]">
                   <thead>
