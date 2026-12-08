@@ -51,7 +51,7 @@ export function Workflow({ onProposal }: { onProposal: () => void }) {
       if (!res) return
       const r = res as ImportResult
       setLast({ ...r, file: file.name })
-      toast.success(`${file.name}: ${r.updated} routes updated, ${r.added} added${r.unmatched ? `, ${r.unmatched} need a place` : ''}`)
+      toast.success(`${file.name}: ${r.updated} routes updated, ${r.added} added${r.merged ? `, ${r.merged} repeats merged` : ''}${r.unmatched ? `, ${r.unmatched} need a place` : ''}`)
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Could not read that file')
     }
@@ -161,10 +161,10 @@ export function Workflow({ onProposal }: { onProposal: () => void }) {
         </div>
         {last ? (
           <p className="text-muted-foreground text-[12px]">
-            {last.file}: {last.updated} updated, {last.added} added{last.unmatched ? `, ${last.unmatched} need a place` : ''}.
+            {last.file}: {last.updated} updated, {last.added} added{last.merged ? `, ${last.merged} repeated routes merged into the existing row` : ''}{last.unmatched ? `, ${last.unmatched} need a place` : ''}.
           </p>
         ) : (
-          <p className="text-muted-foreground text-[12px]">Refs we sent are matched; new rows are added and located.</p>
+          <p className="text-muted-foreground text-[12px]">Refs we sent are matched; new rows are added and located. A row that repeats a route (same areas either way, vehicle, service) updates it instead.</p>
         )}
       </Step>
 

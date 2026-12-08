@@ -5,8 +5,9 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { EMIRATE_CODE, EMIRATES, PLACES } from '@/domain/catalog'
+import { pairLabelOf } from '@/domain/gazetteer'
 import { pinLoc } from '@/domain/geo'
-import { pairLabel, rowPrice, sheetSummary } from '@/domain/planner'
+import { duplicateGroups, pairLabel, rowPrice, sheetSummary } from '@/domain/planner'
 import { seedSheet } from '@/domain/seed'
 import type { RouteSheet } from '@/domain/types'
 import { aed, fmt, gmapsDir, signed } from '@/lib/format'
@@ -322,10 +323,55 @@ export function PlannerView() {
           <Assumptions />
         </div>
       </div>
+      <Duplicates onSelect={select} />
       <CostTable selected={selected} onSelect={select} />
       <div ref={proposal} className="scroll-mt-4">
         <Proposal />
       </div>
     </div>
+  )
+}
+
+/** Rows that repeat a route (same areas either way, vehicle, service), with a one-click merge. */
+function Duplicates({ onSelect }: { onSelect: (id: string) => void }) {
+  const { sh, edit } = useSheet()
+  if (!sh) return null
+  const groups = duplicateGroups(sh)
+  if (!groups.length) return null
+  return (
+    <section aria-label="Repeated routes" className="grid gap-2 rounded-lg border border-dashed p-3 text-[13px]">
+      <p className="font-semibold">{groups.length} route{groups.length > 1 ? 's are' : ' is'} on this list more than once</p>
+      <p className="text-muted-foreground">Prices attach to area pairs, so these rows would price the same trip twice. Merging keeps the first row, adds up the jobs and keeps the lowest current price.</p>
+      <ul className="grid gap-1">
+        {groups.map((g) => (
+          <li key={g[0].id} className="flex flex-wrap items-center gap-2">
+            {g.map((r) => (
+              <button key={r.id} className="underline" onClick={() => onSelect(r.id)}>
+                {r.ref}
+              </button>
+            ))}
+            <span className="text-muted-foreground">{pairLabelOf(g[0].from!, g[0].to!)}</span>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() =>
+                edit((s) => {
+                  const ids = new Set(g.map((r) => r.id))
+                  const keep = s.rows.find((r) => r.id === g[0].id)!
+                  const rest = s.rows.filter((r) => ids.has(r.id) && r.id !== keep.id)
+                  keep.jobs = [keep, ...rest].reduce((n, r) => n + (r.jobs || 0), 0)
+                  const cur = [keep, ...rest].map((r) => r.current).filter((v): v is number => typeof v === 'number' && v > 0)
+                  if (cur.length) keep.current = Math.min(...cur)
+                  keep.notes = [keep.notes, ...rest.map((r) => r.notes)].filter(Boolean).join('; ')
+                  s.rows = s.rows.filter((r) => !rest.includes(r))
+                })
+              }
+            >
+              Merge into {g[0].ref}
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }

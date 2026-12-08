@@ -2,6 +2,7 @@ import { ArrowDownUp, Plus, X } from 'lucide-react'
 import { Field, NumInput, SimpleSelect } from '@/components/field'
 import { Button } from '@/components/ui/button'
 import { CLASSES, SERVICES } from '@/domain/catalog'
+import { pairKey, pairLabelOf } from '@/domain/gazetteer'
 import { pairLabel, rowPrice } from '@/domain/planner'
 import type { ClassId, Loc, RoadLegs, RouteRow, ServiceId } from '@/domain/types'
 import { aed, fmt } from '@/lib/format'
@@ -52,13 +53,15 @@ export function RouteBuilder({
     ...d.clients.filter((c) => c.addr && c.id !== home?.id).map((c) => ({ label: c.name, loc: c.addr! })),
   ]
   const p = draft.from && draft.to ? rowPrice(d, sh, draftRow(draft)) : null
+  // One row per route: same areas (either way), vehicle and service is the same route.
+  const dup = draft.from && draft.to ? sh.rows.find((r) => r.from && r.to && pairKey(r.from, r.to, r.cls, r.svc) === pairKey(draft.from!, draft.to!, draft.cls, draft.svc)) : undefined
   const set = (patch: Partial<Draft>) => setDraft((x) => ({ ...x, ...patch }))
   const facts: [string, string, string?][] = p
     ? [
         ['Tow distance', `${fmt(p.km)} km`, p.kmSrc === 'google' ? 'Google road' : 'estimate'],
         ['Empty running', `${fmt(p.dead + p.ret)} km`, `from ${p.depot.name}${p.backhaul ? `, ${fmt(p.backhaul * 100)}% backhaul` : ''}`],
         ...(p.partner
-          ? ([['Partner price', aed(p.partner.price), p.partner.name]] as [string, string, string][])
+          ? ([['Partner price', aed(p.partner.price), `${p.partner.name}${p.partner.how === 'estimate' ? ' · estimate' : p.partner.how === 'broader' ? ' · broader rule' : ''}`]] as [string, string, string][])
           : ([
               ['Diesel', aed(p.fuel), `${fmt(p.litres, 1)} L × ${d.settings.diesel.toFixed(2)}`],
               ['Crew', aed(p.crew), `${fmt(p.hours, 1)} h`],
@@ -139,6 +142,16 @@ export function RouteBuilder({
               <div className="font-semibold tabular-nums">{aed(p.profitNew * draft.jobs)}</div>
             </div>
           </div>
+          {dup ? (
+            <div className="bg-muted grid gap-2 rounded-md p-2.5 text-[13px]">
+              <p>
+                <b>{dup.ref}</b> already covers {pairLabelOf(draft.from!, draft.to!)} for this vehicle and service. One price per area pair, both directions.
+              </p>
+              <Button variant="outline" size="sm" className="justify-self-start" onClick={() => (setDraft(() => emptyDraft()), onAdded(dup.id))}>
+                Open {dup.ref}
+              </Button>
+            </div>
+          ) : (
           <Button
             onClick={() => {
               const id = uid('row')
@@ -149,6 +162,7 @@ export function RouteBuilder({
           >
             <Plus /> Add to {sh.name}
           </Button>
+          )}
         </div>
       ) : (
         <p className="text-muted-foreground text-[13px]">Pick a pickup and drop-off to see distance, diesel, crew and wear cost, the proposed price and the profit.</p>

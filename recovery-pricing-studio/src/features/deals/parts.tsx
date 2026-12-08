@@ -12,7 +12,8 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Textarea } from '@/components/ui/textarea'
 import { CLASSES, CLASS_NAME, PLACES, SERVICE, SERVICES, emirateOf } from '@/domain/catalog'
 import { pinLoc } from '@/domain/geo'
-import { agree, allAgreed, consentOf, draftRound, other, pendingFor, removeRow, restoreRow, rowState, setPrice, shortHash, type NewRoute } from '@/domain/negotiation'
+import { pairLabelOf } from '@/domain/gazetteer'
+import { agree, allAgreed, consentOf, draftRound, duplicateOf, other, pendingFor, removeRow, restoreRow, rowState, setPrice, shortHash, type NewRoute } from '@/domain/negotiation'
 import type { ClassId, Depot, DealPacket, DealRow, Loc, Party, ServiceId } from '@/domain/types'
 import { aed, copyText, fmt, saveFile } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -321,6 +322,7 @@ export interface RouteDraft {
 export const emptyRoute = (from: Loc | null = null): RouteDraft => ({ from, to: null, cls: 'car', svc: 'flat', jobs: 5, price: '', notes: '' })
 
 export function RouteAdder({
+  d,
   me,
   draft,
   setDraft,
@@ -330,6 +332,7 @@ export function RouteAdder({
   depots,
   onAdd,
 }: {
+  d: DealPacket
   me: Party
   draft: RouteDraft
   setDraft: React.Dispatch<React.SetStateAction<RouteDraft>>
@@ -340,7 +343,8 @@ export function RouteAdder({
   onAdd: (r: NewRoute) => void
 }) {
   const set = (patch: Partial<RouteDraft>) => setDraft((x) => ({ ...x, ...patch }))
-  const ready = draft.from && draft.to && (me === 'client' || (typeof draft.price === 'number' && draft.price > 0))
+  const dup = draft.from && draft.to ? duplicateOf(d, { from: draft.from, to: draft.to, cls: draft.cls, svc: draft.svc }) : null
+  const ready = draft.from && draft.to && !dup && (me === 'client' || (typeof draft.price === 'number' && draft.price > 0))
   return (
     <section aria-labelledby="ra-title" className="bg-card grid gap-3 rounded-lg border p-4">
       <h2 id="ra-title" className="text-base font-semibold">
@@ -371,6 +375,11 @@ export function RouteAdder({
       <Field label="Notes" htmlFor="ra-notes">
         <Input id="ra-notes" value={draft.notes} placeholder="e.g. basement parking, night pickups" onChange={(e) => set({ notes: e.target.value })} />
       </Field>
+      {dup && (
+        <p role="alert" className="bg-muted rounded-md p-2.5 text-[13px]">
+          <b>{dup.ref}</b> already covers {pairLabelOf(draft.from!, draft.to!)} for this vehicle and service. One price applies both ways; change the vehicle or service, or answer {dup.ref} instead.
+        </p>
+      )}
       <Button
         disabled={!ready}
         onClick={() => {

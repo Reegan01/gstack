@@ -463,7 +463,7 @@ function DealDetail({ deal }: { deal: Deal }) {
           </Button>
           {adding && (
             <div className="grid gap-4 @5xl:grid-cols-[minmax(320px,380px)_1fr]">
-              <RouteAdder me="company" draft={draft} setDraft={setDraft} pick={pick} setPick={setPick} depots={d.depots}
+              <RouteAdder d={deal} me="company" draft={draft} setDraft={setDraft} pick={pick} setPick={setPick} depots={d.depots}
                 extras={[...(deal.client.addr ? [{ label: deal.client.name, loc: deal.client.addr }] : []), ...d.clients.filter((c) => c.addr && c.id !== deal.clientId).map((c) => ({ label: c.name, loc: c.addr! }))]}
                 onAdd={(r) => act((x) => setSelected(addRow(x, 'company', r, uid('dr')).id))} />
               <DealMap d={deal} draft={draft} selected={selected} pick={pick} home={deal.client.addr} onSelect={setSelected}

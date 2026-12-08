@@ -210,7 +210,7 @@ export function CostTable({ selected, onSelect }: { selected: string | null; onS
                 </TableCell>
                 {p?.partner ? (
                   <TableCell colSpan={2} className="text-muted-foreground text-right text-[12px]">
-                    {p.partner.name} agreed price
+                    {p.partner.name} {p.partner.how === 'estimate' ? 'estimated price (no own price yet)' : p.partner.how === 'broader' ? 'price (broader area rule)' : 'agreed price'}
                   </TableCell>
                 ) : (
                   <>

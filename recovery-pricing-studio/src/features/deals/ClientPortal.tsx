@@ -155,7 +155,7 @@ function Portal({ preview, initial, issues, note }: ClientPortalProps & { initia
 
       {canAdd ? (
         <div className="grid gap-4 @5xl:grid-cols-[minmax(320px,380px)_1fr]">
-          <RouteAdder me="client" draft={draft} setDraft={setDraft} pick={pick} setPick={setPick} extras={extras} depots={[]}
+          <RouteAdder d={d} me="client" draft={draft} setDraft={setDraft} pick={pick} setPick={setPick} extras={extras} depots={[]}
             onAdd={(r) => act((x) => (setSelected(addRow(x, 'client', r, uid('dr')).id), undefined))} />
           <DealMap d={d} draft={draft} selected={selected} pick={pick} home={d.client.addr} onSelect={setSelected}
             onPick={(w, l) => (setDraft((x) => ({ ...x, [w]: l })), setPick(w === 'from' && !draft.to ? 'to' : null))} />
