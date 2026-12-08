@@ -163,7 +163,8 @@ export async function submit(d: DealPacket, p: Party): Promise<DealRound> {
   if (d.turn !== p) throw new Error(`It is the ${d.turn}'s turn`)
   const left = pendingFor(d, p).length
   if (d.status === 'open' && left) throw new Error(`${left} route(s) still need your answer`)
-  if (d.status === 'open' && !activeRows(d).length) throw new Error('Add at least one route')
+  // The company may open a deal with an empty list when the client is to build it.
+  if (d.status === 'open' && !activeRows(d).length && !(p === 'company' && d.allowNew && d.round === 0)) throw new Error('Add at least one route')
   const n = draftRound(d)
   const mine = (r: DealRow) => r[p]?.round === n
   const round: Omit<DealRound, 'hash'> = {
