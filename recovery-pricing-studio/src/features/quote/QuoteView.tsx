@@ -25,7 +25,9 @@ export function QuoteView() {
   const [pick, setPick] = React.useState<'from' | 'to' | null>(null)
   const j = d.job
   const sv = SERVICE[j.svc]
-  const own = !d.providers.some((p) => p.id === j.fleet)
+  // Show the truck's start: our yard, or the provider's base when we know it.
+  const prov = d.providers.find((p) => p.id === j.fleet)
+  const own = !prov || !!prov.base
 
   const base = buildCtx(d, j)
   const key = keyOf([base.depot, j.from, sv.tow ? j.to : null])
@@ -45,17 +47,17 @@ export function QuoteView() {
   return (
     <div className="grid gap-5">
       {maps.state === 'ready' && <RouteFetcher depot={base.depot} from={j.from} to={j.to} tow={sv.tow} />}
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)] lg:items-start">
-        <div className="order-2 lg:order-none lg:col-start-1 lg:row-span-2 lg:row-start-1">
+      <div className="grid gap-5 @5xl:grid-cols-[minmax(0,380px)_minmax(0,1fr)] @5xl:items-start">
+        <div className="order-2 @5xl:order-none @5xl:col-start-1 @5xl:row-span-2 @5xl:row-start-1">
           <JobForm c={c} pick={pick} setPick={setPick} />
         </div>
 
-        <section aria-label="Route map" className="bg-card order-1 overflow-hidden rounded-xl border lg:order-none lg:col-start-2 lg:row-start-1">
+        <section aria-label="Route map" className="bg-card order-1 overflow-hidden rounded-xl border @5xl:order-none @5xl:col-start-2 @5xl:row-start-1">
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
             {stats.map((s) => (
               <div key={s.k} className="grid leading-tight">
                 <span className="text-muted-foreground text-xs font-semibold">{s.k}</span>
-                <span className="font-heading text-[22px] font-bold whitespace-nowrap tabular-nums">
+                <span className="text-lg font-semibold whitespace-nowrap tabular-nums">
                   {s.v}
                   {s.b ? (
                     <Badge variant={s.b === 'google' || s.b === 'traffic' ? 'default' : 'secondary'} className="ml-1.5 align-middle font-sans text-[11px]">
@@ -75,14 +77,14 @@ export function QuoteView() {
             </div>
           </div>
           {pick && (
-            <p className="bg-brand text-brand-foreground px-4 py-1.5 text-sm font-semibold">
+            <p className="bg-muted px-4 py-1.5 text-sm">
               Click the map to set the {pick === 'from' ? 'pickup' : 'drop-off'}.{' '}
               <button className="underline" onClick={() => setPick(null)}>
                 Cancel
               </button>
             </p>
           )}
-          <div className="h-[clamp(300px,44vw,460px)]">
+          <div className="h-[clamp(300px,44cqw,460px)]">
             <RouteMap
               from={c.from}
               to={c.to}
@@ -115,7 +117,7 @@ export function QuoteView() {
           ) : null}
         </section>
 
-        <div className="order-3 grid gap-5 lg:order-none lg:col-start-2 lg:row-start-2 xl:grid-cols-2">
+        <div className="order-3 grid gap-5 @5xl:order-none @5xl:col-start-2 @5xl:row-start-2 @6xl:grid-cols-2">
           <Ticket q={q} route={route} />
           <div className="grid content-start gap-5">
             <Economics q={q} />
@@ -126,9 +128,9 @@ export function QuoteView() {
 
       <SavedQuotes />
 
-      <div className="bg-foreground text-background sticky bottom-0 z-20 -mx-1 flex items-center justify-between rounded-t-xl px-4 py-2.5 lg:hidden">
+      <div className="bg-foreground text-background sticky bottom-0 z-20 -mx-1 flex items-center justify-between rounded-t-xl px-4 py-2.5 @5xl:hidden">
         <span className="text-sm">
-          Total <b className="font-heading text-xl tabular-nums">{aed(q.price.total, 2)}</b>
+          Total <b className="text-base font-semibold tabular-nums">{aed(q.price.total, 2)}</b>
         </span>
         <span className="text-sm">
           Margin <b className="tabular-nums">{fmt(q.mpct, 1)}%</b>

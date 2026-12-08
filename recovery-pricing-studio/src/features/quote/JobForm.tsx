@@ -34,11 +34,17 @@ export function JobForm({ c, pick, setPick }: { c: Ctx; pick: 'from' | 'to' | nu
   const client = d.clients.find((x) => x.id === j.bill)
   const prov = d.providers.find((x) => x.id === j.fleet)
   const covered = !prov || prov.zones.includes(c.zf)
+  // The billed client's address first, then every other company on file.
+  const extras = [
+    ...(client?.addr ? [{ label: client.name, loc: client.addr }] : []),
+    ...d.clients.filter((x) => x.addr && x.id !== client?.id).map((x) => ({ label: x.name, loc: x.addr! })),
+    ...d.providers.filter((x) => x.base).map((x) => ({ label: `${x.name} (provider)`, loc: x.base! })),
+  ]
 
   return (
     <Card className="gap-4">
       <CardHeader>
-        <CardTitle className="font-heading text-2xl font-bold">New quote</CardTitle>
+        <CardTitle className="text-lg font-semibold">New quote</CardTitle>
       </CardHeader>
       <CardContent className="grid gap-4">
         <div className="grid grid-cols-2 gap-3">
@@ -57,6 +63,7 @@ export function JobForm({ c, pick, setPick }: { c: Ctx; pick: 'from' | 'to' | nu
               badge="A"
               value={j.from}
               depots={d.depots}
+              extras={extras}
               onChange={(l) => set('from', l)}
               picking={pick === 'from'}
               onPickOnMap={() => setPick(pick === 'from' ? null : 'from')}
@@ -80,6 +87,7 @@ export function JobForm({ c, pick, setPick }: { c: Ctx; pick: 'from' | 'to' | nu
                   badge="B"
                   value={j.to}
                   depots={d.depots}
+                  extras={extras}
                   onChange={(l) => set('to', l)}
                   picking={pick === 'to'}
                   onPickOnMap={() => setPick(pick === 'to' ? null : 'to')}
@@ -93,13 +101,19 @@ export function JobForm({ c, pick, setPick }: { c: Ctx; pick: 'from' | 'to' | nu
           <Field label="Actual km" htmlFor="kmov" hint={sv.tow ? `${c.distSource === 'google' ? 'Google' : 'Est.'} ${fmt(c.distSource === 'manual' ? c.kmEst : c.km)} km` : 'Not used'}>
             <NumInput id="kmov" value={j.kmOv} allowEmpty min={0} disabled={!sv.tow} placeholder="auto" onCommit={(v) => set('kmOv', v)} />
           </Field>
-          <Field label="Dispatch yard" htmlFor="depot" hint={`${fmt(c.dead)} km to ${sv.tow ? 'pickup' : 'site'}`}>
-            <SimpleSelect
-              id="depot"
-              value={j.depot}
-              onChange={(v) => set('depot', v)}
-              options={[{ value: 'auto', label: `Nearest (${c.depot.name})` }, ...d.depots.map((x) => ({ value: x.id, label: x.name }))]}
-            />
+          <Field label="Dispatch from" htmlFor="depot" hint={`${fmt(c.dead)} km to ${sv.tow ? 'pickup' : 'site'}`}>
+            {prov?.base ? (
+              <p id="depot" className="flex h-9 items-center truncate text-sm" title="The provider's trucks start at their base">
+                {c.depot.name}
+              </p>
+            ) : (
+              <SimpleSelect
+                id="depot"
+                value={j.depot}
+                onChange={(v) => set('depot', v)}
+                options={[{ value: 'auto', label: `Nearest (${c.depot.name})` }, ...d.depots.map((x) => ({ value: x.id, label: x.name }))]}
+              />
+            )}
           </Field>
         </div>
 

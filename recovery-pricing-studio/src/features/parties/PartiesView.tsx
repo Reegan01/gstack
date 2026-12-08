@@ -1,4 +1,4 @@
-import { ChevronDown, Plus, Trash2 } from 'lucide-react'
+import { ChevronDown, Plus, Trash2, X } from 'lucide-react'
 import { NumInput, SimpleSelect } from '@/components/field'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -8,7 +8,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { TERMS, ZONES } from '@/domain/catalog'
 import { stdList } from '@/domain/pricing'
-import type { ZoneId } from '@/domain/types'
+import type { Loc, ZoneId } from '@/domain/types'
+import { PlaceSearch } from '@/maps/PlaceSearch'
 import { aed, fmt } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { uid, useData, useUpdate } from '@/store/studio'
@@ -50,7 +51,7 @@ function Clients() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="font-heading text-2xl font-bold">Corporate clients on credit</CardTitle>
+        <CardTitle className="text-lg font-semibold">Corporate clients on credit</CardTitle>
         <CardDescription>
           {aed(exposure)} outstanding against {aed(limit)} of credit lines. Quotes warn before a job takes a client over their limit.
         </CardDescription>
@@ -58,7 +59,7 @@ function Clients() {
           <Button
             onClick={() =>
               update((x) =>
-                void x.clients.push({ id: uid('c'), name: 'New client', trn: '', list: stdList(x).id, disc: 0, terms: 30, limit: 20000, out: 0, contact: '' }),
+                void x.clients.push({ id: uid('c'), name: 'New client', trn: '', list: stdList(x).id, disc: 0, terms: 30, limit: 20000, out: 0, contact: '', addr: null }),
               )
             }
           >
@@ -71,6 +72,7 @@ function Clients() {
           <TableHeader>
             <TableRow>
               <TableHead>Client</TableHead>
+              <TableHead>Company address</TableHead>
               <TableHead>VAT TRN</TableHead>
               <TableHead>Price list</TableHead>
               <TableHead className="text-right">Extra disc. %</TableHead>
@@ -90,6 +92,9 @@ function Clients() {
                 <TableRow key={c.id}>
                   <TableCell>
                     <Input aria-label="Client name" value={c.name} className="h-9 min-w-48" onChange={(e) => update((x) => void (x.clients[i].name = e.target.value))} />
+                  </TableCell>
+                  <TableCell className="w-56 max-w-56">
+                    <Address id={`addr-${c.id}`} value={c.addr ?? null} onChange={(l) => update((x) => void (x.clients[i].addr = l))} />
                   </TableCell>
                   <TableCell>
                     <Input aria-label="VAT TRN" value={c.trn} inputMode="numeric" maxLength={15} className="h-9 w-40 tabular-nums" onChange={(e) => update((x) => void (x.clients[i].trn = e.target.value))} />
@@ -134,6 +139,23 @@ function Clients() {
   )
 }
 
+/** Company address picker: any UAE place, landmark, coordinates or Google result; shows its emirate. */
+function Address({ id, value, onChange }: { id: string; value: Loc | null; onChange: (l: Loc | null) => void }) {
+  const d = useData()
+  return (
+    <div className="flex items-center gap-1">
+      <div className="min-w-0 flex-1 rounded-md border">
+        <PlaceSearch id={id} badge="A" compact value={value} placeholder="Add address" depots={d.depots} onChange={(l) => onChange({ ...l, id: undefined })} />
+      </div>
+      {value ? (
+        <Button variant="ghost" size="icon" className="size-7" aria-label="Clear address" onClick={() => onChange(null)}>
+          <X />
+        </Button>
+      ) : null}
+    </div>
+  )
+}
+
 function ZonePicker({ value, onChange }: { value: ZoneId[]; onChange: (z: ZoneId[]) => void }) {
   return (
     <DropdownMenu>
@@ -165,12 +187,12 @@ function Providers() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="font-heading text-2xl font-bold">Service providers</CardTitle>
+        <CardTitle className="text-lg font-semibold">Service providers</CardTitle>
         <CardDescription>Subcontracted recovery firms. Their buy-rate list sets our cost when a job is assigned to them; coverage zones flag mis-assignments.</CardDescription>
         <CardAction>
           <Button
             onClick={() =>
-              update((x) => void x.providers.push({ id: uid('p'), name: 'New provider', zones: [], list: lists[0]?.value ?? stdList(x).id, resp: 45, rating: 4, contact: '' }))
+              update((x) => void x.providers.push({ id: uid('p'), name: 'New provider', zones: [], list: lists[0]?.value ?? stdList(x).id, resp: 45, rating: 4, contact: '', base: null }))
             }
           >
             <Plus /> Add provider
@@ -182,6 +204,7 @@ function Providers() {
           <TableHeader>
             <TableRow>
               <TableHead>Provider</TableHead>
+              <TableHead>Truck base</TableHead>
               <TableHead>Coverage</TableHead>
               <TableHead>Buy rates</TableHead>
               <TableHead className="text-right">Response min</TableHead>
@@ -198,6 +221,9 @@ function Providers() {
                 <TableRow key={p.id}>
                   <TableCell>
                     <Input aria-label="Provider name" value={p.name} className="h-9 min-w-48" onChange={(e) => update((x) => void (x.providers[i].name = e.target.value))} />
+                  </TableCell>
+                  <TableCell className="w-56 max-w-56">
+                    <Address id={`base-${p.id}`} value={p.base ?? null} onChange={(l) => update((x) => void (x.providers[i].base = l))} />
                   </TableCell>
                   <TableCell>
                     <ZonePicker value={p.zones} onChange={(z) => update((x) => void (x.providers[i].zones = z))} />
@@ -235,7 +261,7 @@ function Referrals() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="font-heading text-2xl font-bold">Referral partners</CardTitle>
+        <CardTitle className="text-lg font-semibold">Referral partners</CardTitle>
         <CardDescription>Garages, brokers and rental desks that send jobs. Commission is deducted in every quote's margin and totalled here from won jobs.</CardDescription>
         <CardAction>
           <Button onClick={() => update((x) => void x.refs.push({ id: uid('r'), name: 'New partner', type: 'Garage', model: 'pct', rate: 10, contact: '' }))}>
