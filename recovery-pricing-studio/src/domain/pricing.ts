@@ -1,3 +1,5 @@
+import { cardPrice } from './area-rates'
+import { nodeOf } from './gazetteer'
 import { CLASSES, CLASS_NAME, SERVICE, ZONE, ZONES, termsLabel } from './catalog'
 import { nearestDepot, roadKm } from './geo'
 import { findAgreedRoute } from './planner'
@@ -282,9 +284,11 @@ export function computeQuote(d: StudioData, j: Job, road?: RoadRoute | null): Qu
   const prov = d.providers.find((x) => x.id === j.fleet)
   let cost: Cost
   if (prov) {
-    const pl = listBy(d, prov.list) ?? stdList(d)
-    const pr = priceJob(d, pl, j, c)
-    cost = { lines: [[`${prov.name} agreed price`, pr.net]], total: pr.net, km: c.km, hours: 0, provider: prov }
+    const card = d.cards?.find((x) => x.id === prov.card)
+    const cp = card && SERVICE[j.svc].tow ? cardPrice(card, nodeOf(j.from), nodeOf(j.to), d.settings.road, j.cls) : null
+    const net = cp?.price ?? priceJob(d, listBy(d, prov.list) ?? stdList(d), j, c).net
+    const label = cp ? `${prov.name} area rate${cp.how === 'estimate' ? ' (estimated)' : cp.how === 'broader' ? ' (broader rule)' : ''}` : `${prov.name} agreed price`
+    cost = { lines: [[label, net]], total: net, km: c.km, hours: 0, provider: prov }
   } else cost = ownCost(d, j, c)
 
   const ref = d.refs.find((x) => x.id === j.ref)

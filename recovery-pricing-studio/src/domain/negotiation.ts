@@ -13,6 +13,7 @@
  * Nothing here trusts the other side's copy: `merge` takes only the other party's moves from an
  * incoming packet and reports any attempt to alter ours.
  */
+import { pairKey, pairLabelOf } from './gazetteer'
 import type { ClassId, Consent, Deal, DealPacket, DealRound, DealRow, Loc, Party, Position, ServiceId } from './types'
 
 export const other = (p: Party): Party => (p === 'client' ? 'company' : 'client')
@@ -97,9 +98,17 @@ export interface NewRoute {
 const nextRef = (d: DealPacket) =>
   `R${String(d.rows.reduce((m, r) => Math.max(m, Number(r.ref.slice(1)) || 0), 0) + 1).padStart(3, '0')}`
 
+/** An active route with the same two places (either direction), vehicle and service. */
+export function duplicateOf(d: DealPacket, x: Pick<NewRoute, 'from' | 'to' | 'cls' | 'svc'>): DealRow | null {
+  const k = pairKey(x.from, x.to, x.cls, x.svc)
+  return d.rows.find((r) => !r.removed && pairKey(r.from, r.to, r.cls, r.svc) === k) ?? null
+}
+
 export function addRow(d: DealPacket, p: Party, x: NewRoute, id: string): DealRow {
   assertTurn(d, p)
   if (p === 'client' && !d.allowNew) throw new Error('New routes are not open on this list')
+  const dup = duplicateOf(d, x)
+  if (dup) throw new Error(`Already on this list as ${dup.ref} (${pairLabelOf(x.from, x.to)}). One price covers both directions.`)
   const row: DealRow = {
     id, ref: nextRef(d), from: x.from, to: x.to, cls: x.cls, svc: x.svc, jobs: x.jobs,
     notes: x.notes, addedBy: p, client: null, company: null, removed: null,

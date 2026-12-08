@@ -2,7 +2,9 @@
  * Route price-list planner: cost every route from distance, diesel price and truck consumption,
  * apply distance-band increases to the client's current prices, and report profit per job.
  */
+import { cardPrice, type CoverStatus } from './area-rates'
 import { CLASSES, PLACES, SERVICE, SERVICES, emirateOf, type Emirate } from './catalog'
+import { nodeOf, pairKey } from './gazetteer'
 import { haversine, nearestDepot, parseCoords, pinLoc, roadKm } from './geo'
 import { optimise, optimiseOne, retention, type OptInput, type OptResult, type OptWhy } from './optimizer'
 import { buildCtx, estimateGates, listBy, marketZone, priceJob, stdList } from './pricing'
@@ -30,7 +32,7 @@ export function bandRange(sheet: RouteSheet, b: Band): string {
 export interface RowCost {
   depot: Depot
   /** Set when the sheet is subcontracted: the provider's agreed price is the cost */
-  partner: { id: string; name: string; price: number } | null
+  partner: { id: string; name: string; price: number; how: CoverStatus | 'list' } | null
   fromEm: Emirate
   toEm: Emirate
   inter: boolean
@@ -107,9 +109,11 @@ export function rowCost(d: StudioData, sheet: RouteSheet, r: RouteRow): RowCost 
   const geo = { fromEm, toEm, inter: fromEm !== toEm }
   if (prov) {
     const job = rowJob(r, r.from, r.to, km, prov.id)
-    const price = priceJob(d, listBy(d, prov.list) ?? stdList(d), job, buildCtx(d, job)).net
+    const card = d.cards?.find((c) => c.id === prov.card)
+    const cp = card ? cardPrice(card, nodeOf(r.from), nodeOf(r.to), s.road, r.cls) : null
+    const price = cp?.price ?? priceJob(d, listBy(d, prov.list) ?? stdList(d), job, buildCtx(d, job)).net
     return {
-      depot, partner: { id: prov.id, name: prov.name, price }, ...geo, km, kmSrc: manual ? 'manual' : r.road ? 'google' : 'estimate',
+      depot, partner: { id: prov.id, name: prov.name, price, how: cp ? cp.how : 'list' }, ...geo, km, kmSrc: manual ? 'manual' : r.road ? 'google' : 'estimate',
       dead, ret, backhaul, totalKm: dead + km + ret, litres: 0, fuel: 0, crew: 0, wear: 0, oh: 0, handling: 0, cost: price,
       hours: 0, tolls: r.road?.tollAed ?? estimateGates(r.from.zone, r.to.zone) * s.toll,
     }
@@ -397,6 +401,8 @@ const COLS: [key: string, re: RegExp][] = [
 export interface ImportResult {
   added: number
   updated: number
+  /** Rows that repeated a route already on the list (same places, vehicle, service): merged into it */
+  merged: number
   unmatched: number
   skipped: number
 }
@@ -419,7 +425,7 @@ export function importRows(d: StudioData, sheet: RouteSheet, table: Cell[][], ne
     }
   })
   const get = (row: Cell[], k: string) => (col[k] == null ? '' : (row[col[k]] ?? ''))
-  const res: ImportResult = { added: 0, updated: 0, unmatched: 0, skipped: 0 }
+  const res: ImportResult = { added: 0, updated: 0, merged: 0, unmatched: 0, skipped: 0 }
   for (const row of table.slice(hi + 1)) {
     const fromText = String(get(row, 'from')).trim()
     const toText = String(get(row, 'to')).trim()
@@ -451,11 +457,22 @@ export function importRows(d: StudioData, sheet: RouteSheet, table: Cell[][], ne
     name(fm, fromText)
     name(tm, toText)
     if (!fm.loc || !tm.loc) res.unmatched++
+    const cls = matchClass(String(get(row, 'cls')))
+    const svc = matchService(String(get(row, 'svc')))
+    // Same two places (either direction), vehicle and service: one route, so update it instead.
+    const twin = fm.loc && tm.loc ? sheet.rows.find((r) => r.from && r.to && pairKey(r.from, r.to, r.cls, r.svc) === pairKey(fm.loc!, tm.loc!, cls, svc)) : undefined
+    if (twin) {
+      if (current !== '') twin.current = current
+      if (jobs) twin.jobs += jobs
+      if (notes) twin.notes = [twin.notes, notes].filter(Boolean).join('; ')
+      res.merged++
+      continue
+    }
     sheet.rows.push({
       id: newId(),
       ref: ref || `R${String(sheet.rows.length + 1).padStart(3, '0')}`,
       fromText: fromText || fm.loc?.name || '', toText: toText || tm.loc?.name || '', from: fm.loc, to: tm.loc, fromMatch: fm.match, toMatch: tm.match,
-      cls: matchClass(String(get(row, 'cls'))), svc: matchService(String(get(row, 'svc'))),
+      cls, svc,
       kmOv: '', road: null, current, jobs, price: '', notes,
     })
     res.added++
@@ -509,3 +526,14 @@ export const toCsv = (rows: (string | number | null | undefined)[][]) =>
         .join(','),
     )
     .join('\r\n')
+
+/** Groups of rows on a sheet that are the same route (same places either way, vehicle, service). */
+export function duplicateGroups(sheet: RouteSheet): RouteRow[][] {
+  const by = new Map<string, RouteRow[]>()
+  for (const r of sheet.rows) {
+    if (!r.from || !r.to) continue
+    const k = pairKey(r.from, r.to, r.cls, r.svc)
+    by.set(k, [...(by.get(k) ?? []), r])
+  }
+  return [...by.values()].filter((g) => g.length > 1)
+}
