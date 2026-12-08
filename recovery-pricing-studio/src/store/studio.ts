@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import { CLASS_NAME, SERVICE } from '@/domain/catalog'
 import { computeQuote, quoteRef } from '@/domain/pricing'
-import { SEED_JOB, SEED_QUOTES, seedData } from '@/domain/seed'
+import { SEED_JOB, SEED_QUOTES, seedData, seedSheet } from '@/domain/seed'
 import type { Job, RoadRoute, SavedQuote, StudioData } from '@/domain/types'
 
 export function makeSaved(d: StudioData, job: Job, date: string, road?: RoadRoute | null): SavedQuote {
@@ -35,6 +35,22 @@ function freshData(): StudioData {
   return d
 }
 
+/** Fills fields added after a dataset was saved, so older exports and stored data keep working. */
+export function normalise(d: StudioData): StudioData {
+  const seed = seedData()
+  for (const c of d.clients) if (c.addr === undefined) c.addr = seed.clients.find((x) => x.id === c.id && x.name === c.name)?.addr ?? null
+  for (const p of d.providers) if (p.base === undefined) p.base = seed.providers.find((x) => x.id === p.id && x.name === p.name)?.base ?? null
+  for (const sh of d.sheets ?? []) {
+    sh.cross ??= 0
+    sh.fleet ??= 'own'
+    sh.mode ??= 'increase'
+    sh.target ??= d.settings.target
+    sh.opt ??= { sens: 'medium', avgCap: 15, ceiling: true }
+    sh.backhaul ??= false
+  }
+  return d
+}
+
 interface Store {
   data: StudioData
   /** Apply a mutation to a copy of the data and commit it. */
@@ -53,11 +69,29 @@ export const useStudio = create<Store>()(
         set({ data: d })
       },
       reset: () => set({ data: freshData() }),
-      replace: (d) => set({ data: d }),
+      replace: (d) => {
+        const x = structuredClone(d)
+        x.sheets ??= []
+        x.ui = { ...x.ui, sheet: x.ui?.sheet ?? x.sheets[0]?.id ?? '' }
+        set({ data: normalise(x) })
+      },
     }),
     {
       name: 'recovery-pricing-studio',
-      version: 1,
+      version: 3,
+      migrate: (persisted, version) => {
+        const s = persisted as { data: StudioData }
+        if (s?.data) {
+          // v1 → v2: route price-list sheets
+          if (version < 2) {
+            s.data.sheets ??= [seedSheet()]
+            s.data.ui = { ...s.data.ui, sheet: s.data.sheets[0]?.id ?? '' }
+          }
+          // v2 → v3: company addresses, emirate crossing %, subcontracted sheets
+          if (version < 3) normalise(s.data)
+        }
+        return s as unknown as Store
+      },
       storage: createJSONStorage(() => localStorage),
       partialize: (s) => ({ data: s.data }),
     },

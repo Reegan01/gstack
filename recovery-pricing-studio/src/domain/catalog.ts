@@ -136,3 +136,30 @@ export const TERMS = [
   { v: 90, label: '90 days credit' },
 ]
 export const termsLabel = (d: number) => TERMS.find((t) => t.v === d)?.label ?? `${d} days credit`
+
+/* ---------- Emirates ---------- */
+
+export const EMIRATES = ['Abu Dhabi', 'Dubai', 'Sharjah', 'Ajman', 'Umm Al Quwain', 'Ras Al Khaimah', 'Fujairah'] as const
+export type Emirate = (typeof EMIRATES)[number]
+export const EMIRATE_CODE: Record<Emirate, string> = {
+  'Abu Dhabi': 'AUH', Dubai: 'DXB', Sharjah: 'SHJ', Ajman: 'AJM', 'Umm Al Quwain': 'UAQ', 'Ras Al Khaimah': 'RAK', Fujairah: 'FUJ',
+}
+const ZONE_EMIRATE: Record<ZoneId, Emirate> = {
+  DXC: 'Dubai', DXS: 'Dubai', SHJ: 'Sharjah', AJU: 'Ajman', RAK: 'Ras Al Khaimah', FUJ: 'Fujairah', AUH: 'Abu Dhabi', MUS: 'Abu Dhabi', AAN: 'Abu Dhabi', DHF: 'Abu Dhabi',
+}
+const EMIRATE_RE: [RegExp, Emirate][] = [
+  [/abu\s*dhabi|al\s*ain|ruwais|mussafah|liwa/i, 'Abu Dhabi'],
+  [/umm\s*al\s*quwain|\buaq\b/i, 'Umm Al Quwain'],
+  [/ras\s*al\s*khaimah|\brak\b/i, 'Ras Al Khaimah'],
+  [/sharjah|khor\s*fakkan|kalba/i, 'Sharjah'],
+  [/ajman/i, 'Ajman'],
+  [/fujairah|dibba/i, 'Fujairah'],
+  [/dubai|jebel\s*ali/i, 'Dubai'],
+]
+
+/** Emirate of a location: from its address text when it names one, else from its pricing zone. */
+export function emirateOf(l: { area?: string; name?: string; zone: ZoneId }): Emirate {
+  const text = `${l.area ?? ''}`
+  for (const [re, e] of EMIRATE_RE) if (re.test(text)) return e
+  return ZONE_EMIRATE[l.zone]
+}

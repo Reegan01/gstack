@@ -1,5 +1,6 @@
 import { CLASSES, CLASS_NAME, SERVICE, ZONE, ZONES, termsLabel } from './catalog'
 import { nearestDepot, roadKm } from './geo'
+import { findAgreedRoute } from './planner'
 import type { ClassId, Client, Depot, Job, Loc, PriceList, Provider, Rate, Referral, RoadRoute, StudioData, ZoneId } from './types'
 
 export type Line = [label: string, amount: number]
@@ -62,7 +63,7 @@ export interface Ctx {
   distSource: 'manual' | 'google' | 'estimate'
 }
 
-function estimateGates(zf: ZoneId, zt: ZoneId): number {
+export function estimateGates(zf: ZoneId, zt: ZoneId): number {
   const z = [zf, zt]
   const north: ZoneId[] = ['SHJ', 'AJU', 'RAK']
   const south: ZoneId[] = ['AUH', 'MUS', 'DHF', 'DXS', 'AAN']
@@ -80,7 +81,12 @@ export function buildCtx(d: StudioData, j: Job, road?: RoadRoute | null): Ctx {
   const sv = SERVICE[j.svc]
   const from = j.from
   const to = sv.tow ? j.to : j.from
-  const depot = (j.depot !== 'auto' && d.depots.find((x) => x.id === j.depot)) || nearestDepot(from, d.depots)
+  // A provider's trucks start at their own base; ours at the chosen or nearest yard.
+  const prov = d.providers.find((x) => x.id === j.fleet)
+  const depot =
+    (prov?.base && { id: prov.id, name: prov.base.name || `${prov.name} base`, lat: prov.base.lat, lng: prov.base.lng }) ||
+    (j.depot !== 'auto' && d.depots.find((x) => x.id === j.depot)) ||
+    nearestDepot(from, d.depots)
   const kmEst = sv.tow ? roadKm(from, to, s.road) : 0
   const useRoad = !!road && sv.tow
   let km = useRoad ? road!.km : kmEst
@@ -119,7 +125,7 @@ export interface Price {
   rate: Rate
 }
 
-export function priceJob(d: StudioData, L: PriceList, j: Job, c: Ctx, disc = 0): Price {
+export function priceJob(d: StudioData, L: PriceList, j: Job, c: Ctx, disc = 0, agreed?: { label: string; value: number } | null): Price {
   const s = d.settings
   const sv = SERVICE[j.svc]
   const hv = HEAVY(j.cls)
@@ -135,7 +141,11 @@ export function priceJob(d: StudioData, L: PriceList, j: Job, c: Ctx, disc = 0):
     }
   }
 
-  if (sv.tow) {
+  if (sv.tow && agreed) {
+    add(`Agreed route price (${agreed.label})`, agreed.value)
+    adjDone = true
+    basis = 'Agreed route list'
+  } else if (sv.tow) {
     if (L.basis === 'zone' && !fallback) {
       const cp = cellPrice(d, L, j.cls, c.zf, c.zt)
       add(`Route price ${c.zf} → ${c.zt}${cp.overridden ? ' (agreed)' : ''}`, cp.value)
@@ -165,7 +175,7 @@ export function priceJob(d: StudioData, L: PriceList, j: Job, c: Ctx, disc = 0):
   const pct = (j.night ? s.night : 0) + (j.weekend ? s.weekend : 0) + (j.urgent ? s.urgent : 0)
   if (pct) add(`Surcharge +${pct}% (${tags.join(', ')})`, (transport * pct) / 100)
   if (j.wait > 0) add(`Waiting ${j.wait} h × ${r.wait}`, j.wait * r.wait)
-  const fa = fuelAdj(d, L)
+  const fa = agreed ? { on: false, ch: 0 } : fuelAdj(d, L)
   if (fa.on) add(`Fuel index ${fa.ch > 0 ? '+' : ''}${(fa.ch * 100).toFixed(1)}% × ${L.share}% fuel share`, ((transport * L.share) / 100) * fa.ch)
 
   const net = round(sub, L.round || 1)
@@ -266,7 +276,8 @@ export function computeQuote(d: StudioData, j: Job, road?: RoadRoute | null): Qu
   const client = d.clients.find((x) => x.id === j.bill)
   const list = (client && listBy(d, client.list)) || stdList(d)
   const disc = client && list.kind === 'std' ? client.disc || 0 : 0
-  const price = priceJob(d, list, j, c, disc)
+  const agreed = client ? findAgreedRoute(d, j) : null
+  const price = priceJob(d, list, j, c, agreed ? 0 : disc, agreed)
 
   const prov = d.providers.find((x) => x.id === j.fleet)
   let cost: Cost

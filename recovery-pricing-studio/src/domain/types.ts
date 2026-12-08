@@ -69,6 +69,8 @@ export interface Client {
   limit: number
   out: number
   contact: string
+  /** Company address: offered as a one-click pickup / drop-off, and the default start of their routes */
+  addr?: Loc | null
 }
 
 export interface Provider {
@@ -79,6 +81,8 @@ export interface Provider {
   resp: number
   rating: number
   contact: string
+  /** Where their trucks start: sets the empty run when a job or route list is given to them */
+  base?: Loc | null
 }
 
 export interface Referral {
@@ -176,7 +180,80 @@ export interface SavedQuote {
   job: Job
 }
 
+/** Price increase applied to routes up to `upTo` km (null = no upper limit). */
+export interface Band {
+  id: string
+  label: string
+  upTo: number | null
+  pct: number
+}
+
+/** Driven legs measured with Google: yard → pickup, pickup → drop, drop → yard. */
+export interface RoadLegs {
+  dead: number
+  km: number
+  ret: number
+  mins: number
+  tollAed: number | null
+}
+
+export type MatchKind = 'exact' | 'approx' | 'google' | 'manual' | 'none'
+
+export interface RouteRow {
+  id: string
+  ref: string
+  /** Text as the client wrote it in the template */
+  fromText: string
+  toText: string
+  from: Loc | null
+  to: Loc | null
+  fromMatch: MatchKind
+  toMatch: MatchKind
+  cls: ClassId
+  svc: ServiceId
+  kmOv: number | ''
+  road: RoadLegs | null
+  /** Client's current price, AED excl. VAT ('' = not given) */
+  current: number | ''
+  jobs: number
+  /** Manual proposed price ('' = use the rules) */
+  price: number | ''
+  notes: string
+}
+
+export type SheetStatus = 'draft' | 'sent' | 'accepted'
+
+export interface RouteSheet {
+  id: string
+  name: string
+  client: string | null
+  status: SheetStatus
+  from: string
+  to: string
+  bands: Band[]
+  /** Never propose below this margin over cost, % (0 = off) */
+  floor: number
+  round: number
+  /** Cost the empty drive back to the yard */
+  returnLeg: boolean
+  /** Extra increase for routes between two emirates, % on top of the distance band */
+  cross: number
+  /** 'increase': raise the client's current prices by band; 'margin': price every route from cost at the expected margin */
+  mode: 'increase' | 'margin' | 'optimise'
+  /** Smart pricing: client sensitivity, list-wide average increase cap %, cap prices at the market high */
+  opt: { sens: 'low' | 'medium' | 'high'; avgCap: number; ceiling: boolean }
+  /** Discount the empty return by the chance of a return load near the drop (from this list's own pickups) */
+  backhaul: boolean
+  /** Expected margin on this list, % of price */
+  target: number
+  /** Who runs these routes: 'own' fleet, or a provider id (their agreed price becomes the cost) */
+  fleet: string
+  rows: RouteRow[]
+  created: string
+}
+
 export interface UiPrefs {
+  sheet: string
   list: string
   mxClass: ClassId
   heat: 'market' | 'margin'
@@ -197,6 +274,7 @@ export interface StudioData {
   providers: Provider[]
   refs: Referral[]
   lists: PriceList[]
+  sheets: RouteSheet[]
   quotes: SavedQuote[]
   seq: number
   job: Job

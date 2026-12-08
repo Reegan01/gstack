@@ -1,5 +1,5 @@
 import { CLASSES, PLACE } from './catalog'
-import type { ClassId, Job, PriceList, Rate, StudioData } from './types'
+import type { ClassId, Job, Loc, PriceList, Rate, RouteRow, RouteSheet, ServiceId, StudioData } from './types'
 
 type Row = [base: number, incl: number, km: number, wait: number]
 const rates = (rows: Row[], off: ClassId[] = []) =>
@@ -16,6 +16,52 @@ const list = (p: Partial<PriceList> & Pick<PriceList, 'id' | 'name' | 'kind'>): 
   party: null, basis: 'km', from: '2026-01-01', to: '2026-12-31', terms: 0, adj: 0, round: 5,
   bd: null, clause: 5, share: 25, notes: '', rates: rates(STD), ov: {}, ...p,
 })
+
+type SR = [ref: string, from: string | Loc | null, to: string, cls: ClassId, svc: ServiceId, current: number | '', jobs: number]
+const SHEET_ROWS: SR[] = [
+  ['R001', 'marina', 'mussafah', 'suv', 'flat', 560, 18],
+  ['R002', 'deira', 'shjind', 'car', 'flat', 150, 42],
+  ['R003', 'bb', 'barsha', 'car', 'flat', 140, 55],
+  ['R004', 'dso', 'mirdif', 'car', 'flat', 130, 30],
+  ['R005', 'dxb', 'alain', 'car', 'flat', 450, 6],
+  ['R006', 'yas', 'marina', 'suv', 'flat', 520, 10],
+  ['R007', 'rakcity', 'quoz', 'car', 'flat', 420, 8],
+  ['R008', 'fujcity', 'shjind', 'lcv', 'flat', 600, 4],
+  ['R009', 'khalifa', 'mussafah', 'suv', 'flat', 160, 25],
+  ['R010', 'liwa', 'mussafah', 'suv', 'desert', 1250, 2],
+  ['R011', 'ajman', 'deira', 'car', 'flat', 170, 20],
+  ['R012', 'jafza', 'ruwais', 'hvy', 'flat', 3600, 3],
+  ['R013', 'corniche', 'dxb', 'lux', 'flat', '', 3],
+  ['R014', null, 'quoz', 'car', 'flat', 120, 12],
+]
+
+/** A company address seeded from a known place. */
+const office = (place: string, name: string): Loc => {
+  const p = PLACE[place]
+  return { name, area: `${p.name}, ${p.area}`, zone: p.zone, lat: p.lat, lng: p.lng }
+}
+
+export function seedSheet(): RouteSheet {
+  const rows: RouteRow[] = SHEET_ROWS.map(([ref, f, t, cls, svc, current, jobs], i) => {
+    const from = typeof f === 'string' ? PLACE[f] : f
+    return {
+      id: `row${i + 1}`, ref,
+      fromText: from?.name ?? 'Karama, near ADCB metro', toText: PLACE[t].name,
+      from: from ? { ...from } : null, to: { ...PLACE[t] },
+      fromMatch: from ? 'exact' : 'none', toMatch: 'exact',
+      cls, svc, kmOv: '', road: null, current, jobs, price: '', notes: '',
+    }
+  })
+  return {
+    id: 'S1', name: 'Sahara Fleet 2027 renewal', client: 'c1', status: 'draft', from: '2027-01-01', to: '2027-12-31',
+    bands: [
+      { id: 'b1', label: 'City', upTo: 30, pct: 15 },
+      { id: 'b2', label: 'Inter-emirate', upTo: 150, pct: 10 },
+      { id: 'b3', label: 'Long haul', upTo: null, pct: 6 },
+    ],
+    floor: 15, round: 5, returnLeg: true, cross: 3, fleet: 'own', mode: 'optimise', target: 25, opt: { sens: 'medium', avgCap: 15, ceiling: true }, backhaul: true, rows, created: '2026-12-08',
+  }
+}
 
 export const SEED_JOB: Job = {
   svc: 'flat', cls: 'suv', from: PLACE.marina, to: PLACE.mussafah, depot: 'auto', kmOv: '', gatesOv: '',
@@ -58,13 +104,13 @@ export function seedData(): StudioData {
       { id: 'd4', name: 'Al Ain yard', lat: 24.195, lng: 55.7 },
     ],
     clients: [
-      { id: 'c1', name: 'Sahara Fleet Rentals', trn: '100234567800003', list: 'L2', disc: 0, terms: 60, limit: 50000, out: 31800, contact: 'Fleet desk · 04 555 0142' },
-      { id: 'c2', name: 'Al Noor Logistics', trn: '100345678900003', list: 'L3', disc: 0, terms: 30, limit: 80000, out: 12400, contact: 'Operations · 02 555 0188' },
-      { id: 'c3', name: 'Marina Auto Leasing', trn: '100456789000003', list: 'L1', disc: 8, terms: 90, limit: 25000, out: 24100, contact: 'Accounts · 04 555 0177' },
+      { id: 'c1', name: 'Sahara Fleet Rentals', trn: '100234567800003', list: 'L2', disc: 0, terms: 60, limit: 50000, out: 31800, contact: 'Fleet desk · 04 555 0142', addr: office('khalifa', 'Sahara Fleet head office') },
+      { id: 'c2', name: 'Al Noor Logistics', trn: '100345678900003', list: 'L3', disc: 0, terms: 30, limit: 80000, out: 12400, contact: 'Operations · 02 555 0188', addr: office('shjind', 'Al Noor Logistics depot') },
+      { id: 'c3', name: 'Marina Auto Leasing', trn: '100456789000003', list: 'L1', disc: 8, terms: 90, limit: 25000, out: 24100, contact: 'Accounts · 04 555 0177', addr: office('marina', 'Marina Auto Leasing branch') },
     ],
     providers: [
-      { id: 'p1', name: 'Northern Star Recovery', zones: ['RAK', 'AJU', 'FUJ'], list: 'L4', resp: 35, rating: 4.6, contact: '07 555 0110' },
-      { id: 'p2', name: 'Al Dhafra Tow Services', zones: ['DHF', 'MUS', 'AUH'], list: 'L5', resp: 50, rating: 4.2, contact: '02 555 0165' },
+      { id: 'p1', name: 'Northern Star Recovery', zones: ['RAK', 'AJU', 'FUJ'], list: 'L4', resp: 35, rating: 4.6, contact: '07 555 0110', base: office('rakcity', 'Northern Star base') },
+      { id: 'p2', name: 'Al Dhafra Tow Services', zones: ['DHF', 'MUS', 'AUH'], list: 'L5', resp: 50, rating: 4.2, contact: '02 555 0165', base: office('icad', 'Al Dhafra Tow base') },
     ],
     refs: [
       { id: 'r1', name: 'Quick Fix Garage, Al Quoz', type: 'Garage', model: 'pct', rate: 10, contact: '04 555 0121' },
@@ -86,11 +132,12 @@ export function seedData(): StudioData {
       list({ id: 'L4', name: 'Northern Star buy rates', kind: 'provider', party: 'p1', terms: 30, bd: 4.75, clause: 5, share: 30, rates: rates(PROV_N) }),
       list({ id: 'L5', name: 'Al Dhafra Tow buy rates', kind: 'provider', party: 'p2', terms: 30, rates: rates(PROV_D) }),
     ],
+    sheets: [seedSheet()],
     quotes: [],
     seq: 1,
     job: SEED_JOB,
     zoneKm: {},
-    ui: { list: 'L2', mxClass: 'suv', heat: 'market', mirror: true, zones: false, traffic: false },
+    ui: { sheet: 'S1', list: 'L2', mxClass: 'suv', heat: 'market', mirror: true, zones: false, traffic: false },
   }
 }
 
