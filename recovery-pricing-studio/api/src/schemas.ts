@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { KINDS } from '../../src/domain/entities'
+import type { DealPacket } from '../../src/domain/types'
 import type { GroupAnswer, RateAnswer, RateReply, RateRequest, RateRow } from '../../src/domain/rate-request'
 
 /** Link ids are 128 random bits in base64url: the id itself is the permission to open the link. */
@@ -36,7 +37,13 @@ export const dealPacketSchema = z.looseObject({
   rows: z.array(z.unknown()).max(2000),
   rounds: z.array(z.looseObject({ n: z.number().int(), hash: z.string().max(128) })).max(500),
 })
-export const dealSaveSchema = z.object({ packet: dealPacketSchema })
+/**
+ * The packet is checked against the schema but stored exactly as sent (a stripped copy would lose
+ * fields the browsers rely on), so the body is typed as the domain DealPacket rather than the schema.
+ */
+export const dealSaveSchema = z.object({
+  packet: z.custom<DealPacket>((v) => dealPacketSchema.safeParse(v).success, 'Not a negotiation packet'),
+})
 
 /* ---------- Rate requests ---------- */
 

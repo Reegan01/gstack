@@ -3,6 +3,9 @@ import { Toaster } from '@/components/ui/sonner'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import type { StudioData } from '@/domain/types'
+import { ApiContext, SyncGate, SyncStatus, syncBlocks, useApi, useApiClient, useStudioApi } from '@/api/context'
+import type { ApiConfig } from '@/api/client'
+import { publicDealApi, staffDealApi } from '@/api/deals'
 import { ClientPortal } from '@/features/deals/ClientPortal'
 import { DealsContext, type DealApi } from '@/features/deals/deal-io'
 import { AreaCardsView } from '@/features/areas/AreaCardsView'
@@ -60,7 +63,13 @@ export interface PricingStudioProps {
    * Point it at a public route of your app that renders <NegotiationPortal />.
    */
   portalUrl?: string
-  /** Backend for negotiations; without it the whole price list travels inside each link. */
+  /**
+   * The IATC pricing API (api/src/app.ts). With it the dataset lives in Neon and is shared by everyone
+   * at IATC, negotiations and provider price sheets go through the server, and links carry only an id.
+   * Without it everything stays in this browser and links carry their whole content.
+   */
+  api?: ApiConfig
+  /** Custom negotiation storage (overrides the one from `api`). */
   dealApi?: DealApi
   /**
    * Show the client portal when the URL holds #deal= or #deal-id=. Default: on with routing 'hash'.
@@ -69,14 +78,14 @@ export interface PricingStudioProps {
   portal?: boolean
 }
 
-/** Reads #deal=… / #deal-id=… from the address and follows changes. */
+/** Reads a client link (#deal= or #deal-id=) from the address and follows changes. */
 export function usePortalHash(enabled: boolean) {
-  const read = () => {
+  const read = (): { kind: 'deal' | 'rates'; code?: string; id?: string } | null => {
     if (!enabled || typeof location === 'undefined') return null
-    const c = location.hash.match(/^#deal=([A-Za-z0-9._-]+)/)
-    if (c) return { code: c[1] }
-    const i = location.hash.match(/^#deal-id=([A-Za-z0-9_-]+)/)
-    return i ? { id: i[1] } : null
+    const m = location.hash.match(/^#(deal)(-id)?=([A-Za-z0-9._-]+)/)
+    if (!m) return null
+    const kind = m[1] as 'deal' | 'rates'
+    return m[2] ? { kind, id: m[3] } : { kind, code: m[3] }
   }
   const [v, setV] = React.useState(read)
   React.useEffect(() => {
@@ -134,9 +143,11 @@ function useHostData(initialData: StudioData | undefined, onChange: PricingStudi
 function Status() {
   const d = useData()
   const maps = useMaps()
+  const { sync } = useApi()
   return (
     <span className="text-muted-foreground text-[13px]">
       Diesel AED {d.settings.diesel.toFixed(2)} ({monthLabel(d.settings.fuelMonth)}) · {maps.state === 'ready' ? 'Google Maps live' : maps.state === 'loading' ? 'Loading Google Maps' : maps.state === 'failed' ? 'Google Maps failed' : 'Offline map'}
+      {sync && <> · <SyncStatus /></>}
     </span>
   )
 }
@@ -158,12 +169,16 @@ export function PricingStudio({
   title = PRODUCT,
   className,
   portalUrl,
+  api,
   dealApi,
   portal,
 }: PricingStudioProps) {
   useHostData(initialData, onChange, storageKey)
   const link = usePortalHash(portal ?? routing === 'hash')
-  const deals = React.useMemo(() => ({ portalUrl, api: dealApi }), [portalUrl, dealApi])
+  // A client or provider opening their link is not IATC staff: no dataset sync on those pages.
+  const apiCtx = useStudioApi(api, !link)
+  const client = apiCtx.client
+  const deals = React.useMemo(() => ({ portalUrl, api: dealApi ?? (client ? (link ? publicDealApi(client) : staffDealApi(client)) : undefined) }), [portalUrl, dealApi, client, link])
   const shown = React.useMemo(() => STUDIO_VIEWS.filter((v) => !views || views.includes(v.id)), [views])
   const ids = React.useMemo(() => shown.map((v) => v.id), [shown])
   const [own, setOwn] = useHashView(routing === 'hash' && controlled === undefined, ids, defaultView ?? ids[0])
@@ -175,11 +190,15 @@ export function PricingStudio({
   return (
     <div className={cn('rps-root bg-background text-foreground @container font-sans', dark && 'dark', className)}>
       <MapsProvider apiKey={mapsApiKey} mapId={mapId}>
+        <ApiContext.Provider value={apiCtx}>
         <DealsContext.Provider value={deals}>
         <TooltipProvider>
-          {link ? (
+          {link?.kind === 'deal' ? (
             <ClientPortal code={link.code} id={link.id} />
           ) : (
+          <>
+          <SyncGate />
+          {!syncBlocks(apiCtx.sync) && (
           <Tabs value={view} onValueChange={(v) => setView(v as StudioView)} className="gap-0">
             <div className="flex flex-wrap items-end gap-x-6 gap-y-2 border-b px-4 pt-3">
               {header && (
@@ -210,19 +229,27 @@ export function PricingStudio({
             </div>
           </Tabs>
           )}
+          </>
+          )}
           <Toaster position="bottom-center" />
         </TooltipProvider>
         </DealsContext.Provider>
+        </ApiContext.Provider>
       </MapsProvider>
     </div>
   )
 }
 
 export interface NegotiationPortalProps {
-  /** Packet code from a #deal= link; read from the address when omitted. */
+  /** Packet code from a #deal= or #rates= link; read from the address when omitted. */
   code?: string
-  /** Deal id from a #deal-id= link (needs dealApi); read from the address when omitted. */
+  /** Id from a #deal-id= or #rates-id= link (needs the API); read from the address when omitted. */
   id?: string
+  /** Which link the code or id is for (default 'deal'); read from the address when omitted. */
+  kind?: 'deal' | 'rates'
+  /** The IATC pricing API; only its public routes are used here. */
+  api?: Pick<ApiConfig, 'url' | 'fetch'>
+  /** Custom negotiation storage (overrides the one from `api`). */
   dealApi?: DealApi
   mapsApiKey?: string
   mapId?: string
@@ -231,21 +258,27 @@ export interface NegotiationPortalProps {
 }
 
 /**
- * The client-facing page on its own, for a public route of the host app. It shows only the
- * negotiation itself: no costs, margins or other studio data.
+ * The page clients and providers open from their link, for a public route of the host app: a
+ * client's negotiation (#deal…) or a provider's price sheet (#rates…). It shows only that: no costs,
+ * margins or other IATC data.
  */
-export function NegotiationPortal({ code, id, dealApi, mapsApiKey, mapId, theme = 'inherit', className }: NegotiationPortalProps) {
+export function NegotiationPortal({ code, id, kind = 'deal', api, dealApi, mapsApiKey, mapId, theme = 'inherit', className }: NegotiationPortalProps) {
   const fromHash = usePortalHash(code === undefined && id === undefined)
-  const deals = React.useMemo(() => ({ api: dealApi }), [dealApi])
+  const client = useApiClient(api)
+  const deals = React.useMemo(() => ({ api: dealApi ?? (client ? publicDealApi(client) : undefined) }), [dealApi, client])
   const sysDark = useSystemDark(theme === 'system')
   const dark = theme === 'dark' || (theme === 'system' && sysDark)
-  const link = code || id ? { code, id } : fromHash
+  const link = code || id ? { kind, code, id } : fromHash
   return (
     <div className={cn('rps-root bg-background text-foreground @container font-sans', dark && 'dark', className)}>
       <MapsProvider apiKey={mapsApiKey} mapId={mapId}>
         <DealsContext.Provider value={deals}>
           <TooltipProvider>
-            {link ? <ClientPortal code={link.code} id={link.id} /> : <p className="text-muted-foreground p-6">Open the link you received to see your price list.</p>}
+            {link?.kind === 'deal' ? (
+              <ClientPortal code={link.code} id={link.id} />
+            ) : (
+              <p className="text-muted-foreground p-6">Open the link you received from IATC.</p>
+            )}
             <Toaster position="bottom-center" />
           </TooltipProvider>
         </DealsContext.Provider>

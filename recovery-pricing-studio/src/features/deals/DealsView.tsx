@@ -64,8 +64,39 @@ function useDealOps(id: string | null) {
 }
 
 /** Client-facing negotiations: invite, review each answer with costing, counter, approve, and close into an accepted price list. */
+/**
+ * With the pricing API the client's answers land on the server, not in a link someone pastes:
+ * look for them every 30 s and when the tab comes back into view, for every list waiting on the client.
+ */
+function useReplyWatch() {
+  const cfg = useDealsConfig()
+  const update = useUpdate()
+  React.useEffect(() => {
+    const api = cfg.api
+    if (!api) return
+    let busy = false
+    const check = async () => {
+      if (busy || document.visibilityState === 'hidden') return
+      busy = true
+      try {
+        for (const local of useStudio.getState().data.deals.filter((x) => x.status === 'open' && x.turn === 'client')) {
+          const p = await api.load(local.id).catch(() => null)
+          if (p && (p.turn !== local.turn || p.round !== local.round || p.status !== local.status)) await applyReply(local, p, update)
+        }
+      } finally {
+        busy = false
+      }
+    }
+    void check()
+    const t = setInterval(() => void check(), 30_000)
+    document.addEventListener('visibilitychange', check)
+    return () => (clearInterval(t), document.removeEventListener('visibilitychange', check))
+  }, [cfg.api, update])
+}
+
 export function DealsView() {
   const d = useData()
+  useReplyWatch()
   const [sel, setSel] = React.useState<string | null>(d.deals[0]?.id ?? null)
   const [creating, setCreating] = React.useState(false)
   const [importing, setImporting] = React.useState(false)

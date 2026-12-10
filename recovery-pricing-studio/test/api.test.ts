@@ -4,6 +4,7 @@ import { pricingApi } from '../api/src/app'
 import { pgliteDb } from '../api/src/pglite'
 import { toEntities } from '../src/domain/entities'
 import type { RateRequest } from '../src/domain/rate-request'
+import type { DealPacket } from '../src/domain/types'
 import { seedData } from '../src/domain/seed'
 
 let db: Awaited<ReturnType<typeof pgliteDb>>
@@ -78,7 +79,9 @@ describe('studio entities', () => {
 })
 
 describe('negotiations', () => {
-  const packet = (round: number, turn: 'client' | 'company', status = 'open', rounds = [{ n: 1, hash: 'h1' }]) => ({ v: 1 as const, id: id(1), round, turn, status: status as 'open', rows: [], rounds })
+  // Only the fields the server checks; the rest of a real packet is stored untouched.
+  const packet = (round: number, turn: 'client' | 'company', status = 'open', rounds = [{ n: 1, hash: 'h1' }]) =>
+    ({ v: 1, id: id(1), round, turn, status, rows: [], rounds }) as unknown as DealPacket
   test('the server enforces who may move', async () => {
     // A client can't open a negotiation; IATC can.
     expect((await api.public.deals[':id'].$put({ param: { id: id(1) }, json: { packet: packet(1, 'client') } })).status).toBe(403)

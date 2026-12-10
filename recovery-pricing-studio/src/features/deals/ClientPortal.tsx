@@ -101,7 +101,10 @@ function Portal({ preview, initial, issues, note }: ClientPortalProps & { initia
       toast.success(`Sent to ${x.company.name}`)
       return
     }
-    setShare({ link: await handOver(packet, 'client', cfg), packet })
+    const link = await handOver(packet, 'client', cfg)
+    // With the server the answers are already with the company: no link to pass on.
+    if (cfg.api) toast.success(`Sent to ${x.company.name}`)
+    else setShare({ link, packet })
   }
   const run = async (fn: (x: DealPacket) => Promise<unknown>) => {
     setBusy(true)
@@ -183,7 +186,7 @@ function Portal({ preview, initial, issues, note }: ClientPortalProps & { initia
             <Send /> Send approval to {d.company.name}
           </Button>
         )}
-        {!mine && d.status === 'open' && !preview && (
+        {!mine && d.status === 'open' && !preview && !cfg.api && (
           <Button variant="outline" onClick={async () => setShare({ link: await handOver(toPacket(d), 'client', cfg), packet: toPacket(d) })}>
             <Send /> Show reply link again
           </Button>

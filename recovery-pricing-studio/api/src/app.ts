@@ -27,7 +27,6 @@ import { bodyLimit } from 'hono/body-limit'
 import { cors } from 'hono/cors'
 import { HTTPException } from 'hono/http-exception'
 import { z, type ZodType } from 'zod'
-import type { DealPacket } from '../../src/domain/types'
 import { neonDb, type Db } from './db'
 import * as repo from './repo'
 import { capId, cardQuery, changesSchema, dealSaveSchema, importSchema, rateRequestSchema, replySaveSchema, sinceSchema, statusSchema } from './schemas'
@@ -108,7 +107,7 @@ export function pricingApi(opts: PricingApiOptions = {}) {
     .put('/deals/:id', idParam, valid('json', dealSaveSchema), async (c) => {
       const { packet } = c.req.valid('json')
       if (packet.id !== c.req.valid('param').id) return c.json({ error: 'Packet id does not match the link' }, 400)
-      const r = await repo.saveDeal(c.var.db, 'company', packet as unknown as DealPacket)
+      const r = await repo.saveDeal(c.var.db, 'company', packet)
       return r.ok ? c.json(r, 200) : c.json({ error: r.error }, r.status)
     })
     .get('/deals/:id/history', idParam, async (c) => c.json({ history: await repo.dealHistory(c.var.db, c.req.valid('param').id) }))
@@ -135,7 +134,7 @@ export function pricingApi(opts: PricingApiOptions = {}) {
     .put('/deals/:id', idParam, valid('json', dealSaveSchema), async (c) => {
       const { packet } = c.req.valid('json')
       if (packet.id !== c.req.valid('param').id) return c.json({ error: 'Packet id does not match the link' }, 400)
-      const r = await repo.saveDeal(c.var.db, 'client', packet as unknown as DealPacket)
+      const r = await repo.saveDeal(c.var.db, 'client', packet)
       return r.ok ? c.json(r, 200) : c.json({ error: r.error }, r.status)
     })
     .get('/rate-requests/:id', idParam, async (c) => {

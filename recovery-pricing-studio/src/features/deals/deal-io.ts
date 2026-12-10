@@ -6,29 +6,13 @@ import { codeFromText, decodePacket, encodePacket, portalIdLink, portalLink } fr
 /**
  * Optional backend for negotiations. Without one, every hand-over travels inside the link itself
  * (or a .json file); with one, links carry only the deal id and both sides load and save here.
+ * The IATC pricing API provides one (src/api/deals.ts); pass `api` to the studio to use it.
  */
 export interface DealApi {
   /** Store the packet as the latest state; `by` is the side that just moved. */
   save: (packet: DealPacket, by: Party) => Promise<void>
   /** Latest stored packet, or null when the id is unknown. */
   load: (id: string) => Promise<DealPacket | null>
-}
-
-/** Adapter for the reference server in server/deal-server.ts (or anything with the same two routes). */
-export function httpDealApi(baseUrl: string, headers: Record<string, string> = {}): DealApi {
-  const u = (id: string) => `${baseUrl.replace(/\/$/, '')}/deals/${encodeURIComponent(id)}`
-  return {
-    async save(packet, by) {
-      const r = await fetch(u(packet.id), { method: 'PUT', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify({ by, packet }) })
-      if (!r.ok) throw new Error((await r.text()) || `Saving failed (${r.status})`)
-    },
-    async load(id) {
-      const r = await fetch(u(id), { headers })
-      if (r.status === 404) return null
-      if (!r.ok) throw new Error(`Loading failed (${r.status})`)
-      return (await r.json()) as DealPacket
-    },
-  }
 }
 
 export interface DealsConfig {

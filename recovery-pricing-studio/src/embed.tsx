@@ -8,9 +8,12 @@
  *   const studio = mount(document.getElementById('pricing')!, { mapsApiKey: key })
  *   studio.update({ view: 'quote' }); studio.unmount()
  *
- * Client negotiation links open <NegotiationPortal /> (or mountPortal) on a public page:
- *   <PricingStudio portalUrl="https://app.example.com/rates" dealApi={httpDealApi('/api')} />
- *   <NegotiationPortal dealApi={httpDealApi('/api')} />   // at https://app.example.com/rates
+ * With the IATC pricing API (api/src/app.ts) the dataset is shared through Neon:
+ *   <PricingStudio api={{ url: 'https://api.iatc.ae/pricing', headers: () => ({ authorization: `Bearer ${token}` }) }}
+ *     portalUrl="https://iatc.ae/rates" />
+ *
+ * Client negotiation and provider price-sheet links open <NegotiationPortal /> (or mountPortal) on a public page:
+ *   <NegotiationPortal api={{ url: 'https://api.iatc.ae/pricing' }} />   // at https://iatc.ae/rates
  */
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -18,7 +21,12 @@ import './embed.css'
 import { NegotiationPortal, PricingStudio, type NegotiationPortalProps, type PricingStudioProps } from './studio/PricingStudio'
 
 export { NegotiationPortal, PricingStudio, STUDIO_VIEWS, type NegotiationPortalProps, type PricingStudioProps, type StudioView } from './studio/PricingStudio'
-export { httpDealApi, type DealApi } from './features/deals/deal-io'
+export { type DealApi } from './features/deals/deal-io'
+export { createApiClient, type ApiClient, type ApiConfig } from './api/client'
+export { publicDealApi, staffDealApi } from './api/deals'
+export { starterData } from './domain/seed'
+export { BRAND } from './lib/brand'
+export type { PricingApi } from '../api/src/app'
 export { agreementHtml, scheduleXlsx } from './features/deals/agreement'
 export * as negotiation from './domain/negotiation'
 export { decodePacket, encodePacket } from './lib/packet'

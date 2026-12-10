@@ -27,7 +27,6 @@ dist-ssr
 .env
 .env.local
 dist-lib
-deal-data
 
 # local API data (PGlite)
 .api-data
