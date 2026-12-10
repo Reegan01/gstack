@@ -113,7 +113,7 @@ const median = (xs: number[]) => {
 
 /** Fits price ≈ a + b·km (+ c·empty km from base) to the card's own prices. Null with fewer than 3 usable prices. */
 export function fitModel(card: AreaCard, road = 1.3): Model | null {
-  const pts = card.rules.filter((r) => NODE[r.from] && NODE[r.to] && NODE[r.from].level !== 'emirate' && NODE[r.to].level !== 'emirate')
+  const pts = card.rules.filter((r) => !r.off && NODE[r.from] && NODE[r.to] && NODE[r.from].level !== 'emirate' && NODE[r.to].level !== 'emirate')
   if (pts.length < 3) return null
   const y = pts.map((r) => r.price)
   const loaded = pts.map((r) => placeKm(r.from, r.to, road))
@@ -151,7 +151,8 @@ export function estimate(card: AreaCard, m: Model, from: string, to: string, roa
 
 /* ---------- Coverage ---------- */
 
-export type CoverStatus = 'exact' | 'broader' | 'estimate' | 'open'
+/** 'off': the provider said they don't serve the pair (or the city / emirate around it). */
+export type CoverStatus = 'exact' | 'broader' | 'estimate' | 'open' | 'off'
 export interface CoverRow {
   from: string
   to: string
@@ -173,17 +174,20 @@ export function coverage(card: AreaCard, froms: string[], tos: string[], road = 
       seen.add(k)
       const l = lookup(card, f, t)
       const kmv = placeKm(f, t, road)
-      if (l) out.push({ from: f, to: t, status: l.kind, price: l.rule.price, rule: l.rule, km: kmv })
+      if (l) out.push({ from: f, to: t, status: l.rule.off ? 'off' : l.kind, price: l.rule.off ? null : l.rule.price, rule: l.rule, km: kmv })
       else out.push({ from: f, to: t, status: m ? 'estimate' : 'open', price: m ? estimate(card, m, f, t, road) : null, rule: null, km: kmv })
     }
   return out
 }
 
-/** The price a card gives a job, saying how it was found. Null when the card doesn't cover the class. */
+/**
+ * The price a card gives a job, saying how it was found. Null when the card doesn't cover the class.
+ * how 'off' (price 0) means the provider doesn't serve the pair: callers must not use the price.
+ */
 export function cardPrice(card: AreaCard, from: string, to: string, road = 1.3, cls?: string): { price: number; how: CoverStatus; rule: AreaRule | null } | null {
   if (cls && card.classes?.length && !card.classes.includes(cls as never)) return null
   const l = lookup(card, from, to)
-  if (l) return { price: l.rule.price, how: l.kind, rule: l.rule }
+  if (l) return l.rule.off ? { price: 0, how: 'off', rule: l.rule } : { price: l.rule.price, how: l.kind, rule: l.rule }
   const m = fitModel(card, road)
   return m ? { price: estimate(card, m, from, to, road), how: 'estimate', rule: null } : null
 }

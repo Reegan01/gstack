@@ -397,6 +397,10 @@ export interface AreaRule {
   /** The wording it came from, e.g. "DAMAC Hills 1 / DAMAC Hills → Al Quoz" */
   text: string
   note: string
+  /** The provider doesn't go there: an explicit "no", unlike a pair with no price yet */
+  off?: boolean
+  /** Where the price came from when it wasn't typed for this pair */
+  src?: 'own' | 'band' | 'group' | 'suggest' | 'copy' | 'paste' | 'estimate'
 }
 
 /** A price list keyed by places instead of free text: a provider's buy rates or a client's agreed rates. */

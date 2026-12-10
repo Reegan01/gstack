@@ -208,7 +208,11 @@ export function CostTable({ selected, onSelect }: { selected: string | null; onS
                     <Money v={null} />
                   )}
                 </TableCell>
-                {p?.partner ? (
+                {p?.offBy ? (
+                  <TableCell colSpan={2} className="text-right text-[12px] text-amber-700 dark:text-amber-400">
+                    {p.offBy} doesn't serve this route · own fleet
+                  </TableCell>
+                ) : p?.partner ? (
                   <TableCell colSpan={2} className="text-muted-foreground text-right text-[12px]">
                     {p.partner.name} {p.partner.how === 'estimate' ? 'estimated price (no own price yet)' : p.partner.how === 'broader' ? 'price (broader area rule)' : 'agreed price'}
                   </TableCell>

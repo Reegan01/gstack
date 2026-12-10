@@ -33,6 +33,8 @@ export interface RowCost {
   depot: Depot
   /** Set when the sheet is subcontracted: the provider's agreed price is the cost */
   partner: { id: string; name: string; price: number; how: CoverStatus | 'list' } | null
+  /** The sheet's provider said they don't serve this pair; it is costed on our own fleet instead */
+  offBy?: string
   fromEm: Emirate
   toEm: Emirate
   inter: boolean
@@ -107,10 +109,11 @@ export function rowCost(d: StudioData, sheet: RouteSheet, r: RouteRow): RowCost 
   const fromEm = emirateOf(r.from)
   const toEm = emirateOf(r.to)
   const geo = { fromEm, toEm, inter: fromEm !== toEm }
-  if (prov) {
+  const pcard = prov ? d.cards?.find((c) => c.id === prov.card) : undefined
+  const cp = prov && pcard ? cardPrice(pcard, nodeOf(r.from), nodeOf(r.to), s.road, r.cls) : null
+  const offBy = cp?.how === 'off' ? prov!.name : undefined
+  if (prov && !offBy) {
     const job = rowJob(r, r.from, r.to, km, prov.id)
-    const card = d.cards?.find((c) => c.id === prov.card)
-    const cp = card ? cardPrice(card, nodeOf(r.from), nodeOf(r.to), s.road, r.cls) : null
     const price = cp?.price ?? priceJob(d, listBy(d, prov.list) ?? stdList(d), job, buildCtx(d, job)).net
     return {
       depot, partner: { id: prov.id, name: prov.name, price, how: cp ? cp.how : 'list' }, ...geo, km, kmSrc: manual ? 'manual' : r.road ? 'google' : 'estimate',
@@ -128,7 +131,7 @@ export function rowCost(d: StudioData, sheet: RouteSheet, r: RouteRow): RowCost 
   const handling = SERVICE[r.svc].fixed * (r.cls === 'hvy' ? 2.5 : 1) * 0.5
   const tolls = r.road?.tollAed ?? estimateGates(r.from.zone, r.to.zone) * s.toll
   return {
-    depot, partner: null, ...geo, km, kmSrc: manual ? 'manual' : r.road ? 'google' : 'estimate',
+    depot, partner: null, ...(offBy ? { offBy } : {}), ...geo, km, kmSrc: manual ? 'manual' : r.road ? 'google' : 'estimate',
     dead, ret, backhaul, totalKm, litres, fuel, crew, wear, oh: f.oh, handling,
     cost: fuel + crew + wear + f.oh + handling, hours, tolls,
   }

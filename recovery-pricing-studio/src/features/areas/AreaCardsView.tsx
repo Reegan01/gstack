@@ -24,6 +24,7 @@ const STATUS: Record<CoverStatus, { label: string; cls: string }> = {
   broader: { label: 'Broader rule', cls: 'border-transparent bg-secondary text-secondary-foreground' },
   estimate: { label: 'Estimate', cls: 'border-dashed border-border' },
   open: { label: 'No price', cls: 'border-transparent bg-destructive/10 text-destructive' },
+  off: { label: 'Not served', cls: 'border-transparent bg-muted text-muted-foreground line-through' },
 }
 
 function useCardOps(id: string | undefined) {
@@ -350,7 +351,7 @@ function Coverage({ card }: { card: AreaCard }) {
   const tos = React.useMemo(() => (level === 'area' ? AREAS : REGION_NODES).filter((n) => ems.includes(n.emirate)).map((n) => n.id), [level, ems])
   const rows = React.useMemo(() => coverage(card, froms, tos, d.settings.road), [card, froms, tos, d.settings.road])
   const count = (s: CoverStatus) => rows.filter((r) => r.status === s).length
-  const gaps = rows.filter((r) => r.status !== 'exact')
+  const gaps = rows.filter((r) => r.status !== 'exact' && r.status !== 'off')
   const shown = (show === 'gaps' ? gaps : rows).slice(0, 300)
   const acceptEstimates = () => {
     const est = rows.filter((r) => r.status === 'estimate' && r.price)
@@ -386,8 +387,8 @@ function Coverage({ card }: { card: AreaCard }) {
           <SimpleSelect id="cv-level" value={level} onChange={setLevel} options={[{ value: 'area', label: 'Each area' }, { value: 'region', label: 'Each city / region' }]} />
         </Field>
       </div>
-      <dl className="grid grid-cols-2 gap-2 @3xl:grid-cols-4">
-        {(['exact', 'broader', 'estimate', 'open'] as CoverStatus[]).map((s) => (
+      <dl className="grid grid-cols-2 gap-2 @3xl:grid-cols-5">
+        {(['exact', 'broader', 'estimate', 'open', 'off'] as CoverStatus[]).map((s) => (
           <div key={s} className="rounded-md border px-3 py-2">
             <dt className="text-muted-foreground text-[12px]">{STATUS[s].label}</dt>
             <dd className="font-semibold tabular-nums">

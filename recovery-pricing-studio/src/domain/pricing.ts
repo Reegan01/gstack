@@ -286,8 +286,12 @@ export function computeQuote(d: StudioData, j: Job, road?: RoadRoute | null): Qu
   if (prov) {
     const card = d.cards?.find((x) => x.id === prov.card)
     const cp = card && SERVICE[j.svc].tow ? cardPrice(card, nodeOf(j.from), nodeOf(j.to), d.settings.road, j.cls) : null
-    const net = cp?.price ?? priceJob(d, listBy(d, prov.list) ?? stdList(d), j, c).net
-    const label = cp ? `${prov.name} area rate${cp.how === 'estimate' ? ' (estimated)' : cp.how === 'broader' ? ' (broader rule)' : ''}` : `${prov.name} agreed price`
+    const off = cp?.how === 'off'
+    const net = cp && !off ? cp.price : priceJob(d, listBy(d, prov.list) ?? stdList(d), j, c).net
+    // A provider chosen by hand for a pair they said they don't serve: kept (manual override), but said plainly.
+    const label = off
+      ? `${prov.name} zone-list price (they don't serve this area pair)`
+      : cp ? `${prov.name} area rate${cp.how === 'estimate' ? ' (estimated)' : cp.how === 'broader' ? ' (broader rule)' : ''}` : `${prov.name} agreed price`
     cost = { lines: [[label, net]], total: net, km: c.km, hours: 0, provider: prov }
   } else cost = ownCost(d, j, c)
 
