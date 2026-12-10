@@ -33,7 +33,8 @@ export default app
 | Option | Default | Meaning |
 |---|---|---|
 | `authenticate(c)` | `Authorization: Bearer <STAFF_TOKEN>` | Who is calling `/staff/*`. Return `null` to reject (401). The id is stored as `updated_by` on every change. |
-| `db(c)` | Neon over HTTP with `env.DATABASE_URL` | Any object with `query(text, params)` and `batch([...])` (tests use PGlite). |
+| `store(c)` | — | Any `Store` (`api/src/store.ts`), e.g. `sqliteStore(file)` for local runs. Wins over `db`. |
+| `db(c)` | Neon over HTTP with `env.DATABASE_URL` | Any Postgres with `query(text, params)` and `batch([...])` (tests use PGlite). |
 | `cors` | `true` | CORS from `env.CORS_ORIGINS` (comma-separated). |
 
 Or deploy it on its own: `api/src/worker.ts` is a complete Worker (`npm run api:deploy`).
@@ -79,13 +80,28 @@ npm run api:deploy
 The first staff user to open the studio on an empty database chooses a clean start (settings, fuel,
 yards, standard rates) or uploading the data already in their browser.
 
-## Run it locally
+## Run it locally (SQLite, no Cloudflare or Neon)
 
 ```bash
-npm run api:dev                                   # http://localhost:8787, PGlite in ./.api-data, token "dev-token"
-VITE_API_URL=http://localhost:8787 npm run dev    # studio against it
-bun test test/                                    # API tests run on in-memory PGlite
+npm install
+npm run api:dev                                   # http://localhost:8787 · SQLite file ./.api-data/iatc.sqlite · token "dev-token"
+VITE_API_URL=http://localhost:8787 npm run dev    # studio against it: http://localhost:5173, sign in with dev-token
 ```
+
+Needs [Bun](https://bun.sh) 1.2+ for the API (SQLite is built into Bun; nothing else to install).
+Delete `./.api-data` to start over. Other local databases:
+
+```bash
+API_DB=pglite npm run api:dev                     # Postgres in-process, ./.api-data/pglite: the same SQL as Neon
+DATABASE_URL='postgres://…' npm run api:dev       # a real Neon database
+```
+
+Storage sits behind one interface (`Store` in `api/src/store.ts`) with two implementations:
+`pgStore` (Neon and PGlite, `api/src/repo.ts`) and `sqliteStore` (`api/src/sqlite.ts`, Bun only, never
+bundled into the Worker). The rules for what may be saved (turns, sheet status moves) are shared, and
+`bun test test/` runs the whole API suite on both, so local SQLite behaves like production.
+Use SQLite for local work and demos; deploy on Neon. Workers can't open a SQLite file; Cloudflare D1 is
+SQLite-based and could get a third `Store` later if you ever want it.
 
 ## Routes
 

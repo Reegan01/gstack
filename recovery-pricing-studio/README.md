@@ -13,7 +13,7 @@ npm run dev                  # http://localhost:5173
 npm run build                # static site in dist/, deployable anywhere
 npm run build:lib            # embeddable package in dist-lib/ (pricing-studio.js + style.css)
 
-npm run api:dev              # local pricing API on :8787 (PGlite, token "dev-token")
+npm run api:dev              # local pricing API on :8787 (SQLite file in ./.api-data, token "dev-token")
 VITE_API_URL=http://localhost:8787 npm run dev   # studio on the API
 bun test test/               # domain + API tests
 ```
