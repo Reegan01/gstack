@@ -28,7 +28,8 @@ import { cors } from 'hono/cors'
 import { HTTPException } from 'hono/http-exception'
 import { z, type ZodType } from 'zod'
 import { neonDb, type Db } from './db'
-import * as repo from './repo'
+import type { Store } from './store'
+import { pgStore } from './repo'
 import { capId, cardQuery, changesSchema, dealSaveSchema, importSchema, rateRequestSchema, replySaveSchema, sinceSchema, statusSchema } from './schemas'
 
 export interface Bindings {
@@ -43,10 +44,12 @@ export interface Staff {
   id: string
   name?: string
 }
-export type ApiEnv = { Bindings: Bindings; Variables: { db: Db; staff: Staff } }
+export type ApiEnv = { Bindings: Bindings; Variables: { store: Store; staff: Staff } }
 
 export interface PricingApiOptions {
-  /** Database per request. Default: Neon over HTTP with env.DATABASE_URL. */
+  /** Storage per request, e.g. sqliteStore() for local runs. Wins over db. */
+  store?: (c: Context<ApiEnv>) => Store
+  /** Postgres per request (PGlite, another driver). Default: Neon over HTTP with env.DATABASE_URL. */
   db?: (c: Context<ApiEnv>) => Db
   /** Who is calling /staff routes; null rejects. Default: Bearer env.STAFF_TOKEN. */
   authenticate?: (c: Context<ApiEnv>) => Staff | null | Promise<Staff | null>
@@ -90,61 +93,61 @@ export function pricingApi(opts: PricingApiOptions = {}) {
   const staff = new Hono<ApiEnv>()
     .use(requireStaff)
     .use(bodyLimit({ maxSize: 8 * 1024 * 1024 }))
-    .get('/studio', valid('query', sinceSchema), async (c) => c.json(await repo.loadEntities(c.var.db, c.req.valid('query').since)))
+    .get('/studio', valid('query', sinceSchema), async (c) => c.json(await c.var.store.loadEntities(c.req.valid('query').since)))
     .post('/studio/changes', valid('json', changesSchema), async (c) => {
       const { upserts, deletes } = c.req.valid('json')
-      return c.json(await repo.applyChanges(c.var.db, upserts, deletes, c.var.staff.name ?? c.var.staff.id))
+      return c.json(await c.var.store.applyChanges(upserts, deletes, c.var.staff.name ?? c.var.staff.id))
     })
     .post('/studio/import', valid('json', importSchema), async (c) => {
       const { rows, replace } = c.req.valid('json')
-      const out = await repo.importEntities(c.var.db, rows, replace, c.var.staff.name ?? c.var.staff.id)
+      const out = await c.var.store.importEntities(rows, replace, c.var.staff.name ?? c.var.staff.id)
       return out ? c.json({ rows: out }, 200) : c.json({ error: 'The dataset is not empty; pass replace to overwrite it' }, 409)
     })
     .get('/deals/:id', idParam, async (c) => {
-      const p = await repo.getDeal(c.var.db, c.req.valid('param').id)
+      const p = await c.var.store.getDeal(c.req.valid('param').id)
       return p ? c.json({ packet: p }, 200) : c.json({ error: 'Unknown negotiation' }, 404)
     })
     .put('/deals/:id', idParam, valid('json', dealSaveSchema), async (c) => {
       const { packet } = c.req.valid('json')
       if (packet.id !== c.req.valid('param').id) return c.json({ error: 'Packet id does not match the link' }, 400)
-      const r = await repo.saveDeal(c.var.db, 'company', packet)
+      const r = await c.var.store.saveDeal('company', packet)
       return r.ok ? c.json(r, 200) : c.json({ error: r.error }, r.status)
     })
-    .get('/deals/:id/history', idParam, async (c) => c.json({ history: await repo.dealHistory(c.var.db, c.req.valid('param').id) }))
-    .get('/rate-requests', valid('query', cardQuery), async (c) => c.json({ requests: await repo.listRequests(c.var.db, c.req.valid('query').card) }))
+    .get('/deals/:id/history', idParam, async (c) => c.json({ history: await c.var.store.dealHistory(c.req.valid('param').id) }))
+    .get('/rate-requests', valid('query', cardQuery), async (c) => c.json({ requests: await c.var.store.listRequests(c.req.valid('query').card) }))
     .post('/rate-requests', valid('json', rateRequestSchema), async (c) => {
-      const s = await repo.createRequest(c.var.db, c.req.valid('json'), c.var.staff.name ?? c.var.staff.id)
+      const s = await c.var.store.createRequest(c.req.valid('json'), c.var.staff.name ?? c.var.staff.id)
       return s ? c.json({ request: s }, 201) : c.json({ error: 'A sheet with this id already exists' }, 409)
     })
     .get('/rate-requests/:id', idParam, async (c) => {
-      const r = await repo.getRequest(c.var.db, c.req.valid('param').id)
+      const r = await c.var.store.getRequest(c.req.valid('param').id)
       return r ? c.json(r, 200) : c.json({ error: 'Unknown rate request' }, 404)
     })
     .patch('/rate-requests/:id', idParam, valid('json', statusSchema), async (c) => {
-      const r = await repo.setRequestStatus(c.var.db, c.req.valid('param').id, c.req.valid('json').status)
+      const r = await c.var.store.setRequestStatus(c.req.valid('param').id, c.req.valid('json').status)
       return r.ok ? c.json({ request: r.summary }, 200) : c.json({ error: r.error }, r.status)
     })
 
   const pub = new Hono<ApiEnv>()
     .use(bodyLimit({ maxSize: 2 * 1024 * 1024 }))
     .get('/deals/:id', idParam, async (c) => {
-      const p = await repo.getDeal(c.var.db, c.req.valid('param').id)
+      const p = await c.var.store.getDeal(c.req.valid('param').id)
       return p ? c.json({ packet: p }, 200) : c.json({ error: 'This negotiation was not found' }, 404)
     })
     .put('/deals/:id', idParam, valid('json', dealSaveSchema), async (c) => {
       const { packet } = c.req.valid('json')
       if (packet.id !== c.req.valid('param').id) return c.json({ error: 'Packet id does not match the link' }, 400)
-      const r = await repo.saveDeal(c.var.db, 'client', packet)
+      const r = await c.var.store.saveDeal('client', packet)
       return r.ok ? c.json(r, 200) : c.json({ error: r.error }, r.status)
     })
     .get('/rate-requests/:id', idParam, async (c) => {
-      const r = await repo.getRequest(c.var.db, c.req.valid('param').id)
+      const r = await c.var.store.getRequest(c.req.valid('param').id)
       if (!r || r.status === 'cancelled') return c.json({ error: 'This price sheet was not found or was withdrawn' }, 404)
       return c.json({ request: r.request, reply: r.reply, status: r.status }, 200)
     })
     .put('/rate-requests/:id', idParam, valid('json', replySaveSchema), async (c) => {
       const { reply, submit } = c.req.valid('json')
-      const r = await repo.saveReply(c.var.db, c.req.valid('param').id, reply, submit)
+      const r = await c.var.store.saveReply(c.req.valid('param').id, reply, submit)
       return r.ok ? c.json({ status: r.status, reply: r.reply }, 200) : c.json({ error: r.error }, r.status)
     })
 
@@ -162,8 +165,9 @@ export function pricingApi(opts: PricingApiOptions = {}) {
       }),
     )
   app.use(async (c, next) => {
-    if (opts.db) c.set('db', opts.db(c))
-    else if (c.env?.DATABASE_URL) c.set('db', neonDb(c.env.DATABASE_URL))
+    if (opts.store) c.set('store', opts.store(c))
+    else if (opts.db) c.set('store', pgStore(opts.db(c)))
+    else if (c.env?.DATABASE_URL) c.set('store', pgStore(neonDb(c.env.DATABASE_URL)))
     else throw new HTTPException(500, { message: 'DATABASE_URL is not set' })
     await next()
   })
@@ -174,7 +178,7 @@ export function pricingApi(opts: PricingApiOptions = {}) {
   })
   return app
     .get('/health', async (c) => {
-      await c.var.db.query('select 1')
+      await c.var.store.ping()
       return c.json({ ok: true })
     })
     .route('/staff', staff)
