@@ -74,10 +74,55 @@ Estimates are always labelled as estimates and never replace a price the provide
    drop-off emirates. You see own price / broader rule / estimate / no price for every pair.
 4. **Ask provider for N prices**: an Excel sheet of the missing pairs with distance and our estimate,
    plus an empty "Your price" column. When it comes back, open it in step 1: only filled rows are read.
-5. Optional: "Use the estimates as prices" to close the card for now (marked "estimate").
+5. Or **Ask for prices** (below): a link instead of a spreadsheet, for providers who never open Excel.
+6. Optional: "Use the estimates as prices" to close the card for now (marked "estimate").
 
 The provider's jobs, subcontracted routes and quotes are costed from the card for the vehicle classes
 it covers; other classes fall back to the provider's zone list.
+
+## Price sheets for providers who won't type 150 prices (`src/domain/rate-request.ts`)
+
+One- or two-person providers skip anything that looks like a form. **Area prices → Ask <provider> for
+prices** sends them one link with every trip already listed and a suggested price on each, so they only
+fix what's wrong.
+
+**Composing.** Pick the pickups (their base by default), the drop-off emirates, area or city level, and
+"only trips without their own price". Each row carries the distance, their current price if the card
+has one, and otherwise a suggestion (a broader rule on the card, or the card's fitted estimate).
+Suggestions can be hidden if you'd rather not anchor them.
+
+**Filling it in (phone first).**
+
+| Tool | What it does |
+|---|---|
+| One price per city / emirate | "120" against *Dubai (city)* answers all 52 Dubai areas at once; an area's own price still wins |
+| None | "We don't go there" for a whole city or emirate, or a single row (the ⊘ button) |
+| Use suggestions ±% | takes the suggested price, 10% up or down, for every row still empty |
+| Distance bands | e.g. up to 10 km 80, 25 km 110, 50 km 160, 100 km 260, then 2.5 per km |
+| Select & act | tick rows (shift-click for a range), then set a price, +20 / −10%, not served, or clear |
+| Paste a column | a column from Excel or lines from WhatsApp fill rows in order; `x`, `-`, `no`, `n/a` mean not served |
+| Copy another pickup | same destinations, + an amount |
+| Undo, Next empty, Check | 30 steps of undo; jump to the next empty row; soft warnings for a price far from the usual one (1200 for 120) and a farther trip cheaper than a nearer one |
+
+Every answer records how it was made (own, group, band, suggestion, paste, copy). The draft is kept on
+the provider's phone and, with the API, saved to the server as they go; they can keep changing prices
+after sending until IATC accepts them. Sending with empty rows asks first, and IATC can ask again for
+just those.
+
+**Reviewing.** IATC sees new / changed / same / not served per row and ticks what to take. A city or
+emirate answer becomes **one broader rule** on the card, not 50 area rules, and area answers that only
+repeat their group's price are dropped. Changed prices replace the old ones pair by pair. **Fill in here
+(on a call)** opens the same grid for IATC staff, for providers who would rather read prices out.
+
+**Not served.** A rule can say the provider doesn't serve a pair. Coverage counts it separately (it is
+not a gap), quotes and price lists never send that job to them by default: the planner costs the route
+on IATC's own fleet and says why. A dispatcher can still pick them by hand; the quote is labelled "they
+don't serve this area pair".
+
+**Without the API** the sheet travels in the link (`#rates=…`, about 2.4 KB for 136 trips) and the
+provider sends back a short reply link (`#rates-reply=…`, a few hundred characters) that IATC pastes under
+the sheet. **With the API** the link carries only an id (`#rates-id=…`), answers arrive on their own,
+and the sheet moves `open → submitted → accepted` (or withdrawn), after which the link is read-only.
 
 ## Limits
 

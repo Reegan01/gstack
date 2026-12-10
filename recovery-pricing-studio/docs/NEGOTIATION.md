@@ -73,28 +73,23 @@ Each route holds one **position** per side: `{ price, note, round }`.
 offers Copy, WhatsApp, Email and a `.json` file. Use the file for very long lists, because some
 email apps cut links over ~2,000 characters.
 
-**API mode.** Pass `dealApi` (for example `httpDealApi('https://api.example.com')`). Links then carry
-only the 128-bit random deal id (`#deal-id=…`). Both sides load and save the latest version, and the
-company gets **Check for reply** in place of pasting links. `server/deal-server.ts` is a reference
-server (Bun, JSON files, no dependencies):
-
-```bash
-bun server/deal-server.ts                       # http://localhost:8787, data in ./deal-data
-PORT=9000 DEAL_DATA=/var/lib/deals CORS_ORIGIN=https://app.example.com bun server/deal-server.ts
-```
-
-`GET /deals/:id` returns the latest packet. `PUT /deals/:id` takes `{ by, packet }`. The server keeps
-every version, accepts a save only from the side whose turn it is, only if the stored round history
-is unchanged, and only while the deal is open. The company may cancel at any time.
+**API mode.** Pass `api` (the IATC pricing API, see [API.md](API.md)) to `<PricingStudio>` and
+`<NegotiationPortal>`. Links then carry only the 128-bit random deal id (`#deal-id=…`). Both sides
+load and save the latest version through `/staff/deals/:id` and `/public/deals/:id`. The client's
+send goes straight to the server (no link to pass back), and the dashboard picks the answer up within
+30 s or when the tab regains focus (**Check for reply** does it at once). The server keeps every
+version, accepts a save only from the side whose turn it is, only if the stored round history is
+unchanged, and only while the deal is open; only IATC staff can open a negotiation, and the company
+may cancel at any time. A custom store can still be plugged in with `dealApi` (`{ load, save }`).
 
 **Where clients open links.** Standalone, the studio page itself shows the client portal when the
 address has `#deal=` or `#deal-id=`. Embedded, set `portalUrl` to a public route of your app and
 render the portal there:
 
 ```tsx
-<PricingStudio portalUrl="https://app.example.com/rates" dealApi={api} />   // staff app
-<NegotiationPortal dealApi={api} mapsApiKey={key} />                          // public /rates page
-// non-React: mountPortal(document.getElementById('rates')!, { dealApi })
+<PricingStudio portalUrl="https://iatc.ae/rates" api={{ url: API, headers }} />   // IATC dashboard
+<NegotiationPortal api={{ url: API }} mapsApiKey={key} />                        // public /rates page
+// non-React: mountPortal(document.getElementById('rates')!, { api: { url: API } })
 ```
 
 The portal shows the client only the negotiation: no costs, margins, yards or other studio data.

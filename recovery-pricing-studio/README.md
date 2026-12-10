@@ -1,8 +1,8 @@
-# Recovery Pricing Studio
+# IATC Pricing Studio
 
-A pricing workbench for a UAE vehicle recovery company. Sales builds route price lists for corporate clients on Google Maps, with every cost fact and the expected profit per route; dispatchers quote single jobs; rate cards cover service providers and referral partners. No login. Plain styling, built to embed in another app.
+The pricing workbench of IATC ([iatc.ae](https://iatc.ae)), UAE vehicle recovery. Sales builds route price lists for corporate clients on Google Maps, with every cost fact and the expected profit per route; dispatchers quote single jobs; rate cards cover service providers and referral partners. Plain styling, built to embed in the IATC dashboard (React + shadcn/ui). Runs on its own in the browser, or on the IATC pricing API (Hono on Cloudflare Workers, Neon Postgres) so the whole team shares one dataset: see [docs/API.md](docs/API.md).
 
-Built with React 19, TypeScript, Vite, Tailwind v4, shadcn/ui (Radix) and `@vis.gl/react-google-maps`.
+Built with React 19, TypeScript, Vite, Tailwind v4, shadcn/ui (Radix) and `@vis.gl/react-google-maps`. API: Hono 5, Zod 4, `@neondatabase/serverless`, Wrangler.
 
 ## Run it
 
@@ -12,7 +12,13 @@ cp .env.example .env.local   # optional: add a Google Maps key
 npm run dev                  # http://localhost:5173
 npm run build                # static site in dist/, deployable anywhere
 npm run build:lib            # embeddable package in dist-lib/ (pricing-studio.js + style.css)
+
+npm run api:dev              # local pricing API on :8787 (PGlite, token "dev-token")
+VITE_API_URL=http://localhost:8787 npm run dev   # studio on the API
+bun test test/               # domain + API tests
 ```
+
+Branding defaults to IATC / iatc.ae (`src/lib/brand.ts`); `VITE_BRAND_NAME` and `VITE_BRAND_SITE` override it for demos.
 
 Google Maps is the planning surface: with a key, every pickup and drop-off comes from Google Places, every route is measured on Google roads (yard → pickup → drop → yard, with toll estimates) and drawn on the live map. Key order: the host app's `mapsApiKey` prop, then `VITE_GOOGLE_MAPS_API_KEY`, then a key pasted in **Fuel, market & settings**. Without a key the studio falls back to a drawn UAE map with estimated distances (straight line × road factor), so it never stops working.
 
@@ -30,6 +36,7 @@ import './dist-lib/style.css'
   views={['route-planner', 'quote']}  // optional subset / order of sections
   header={false}                      // hide the studio title row
   theme="inherit"                     // follow the host's .dark class
+  api={{ url: 'https://api.iatc.ae/pricing', headers: () => ({ authorization: `Bearer ${token}` }) }}  // optional: shared dataset on the IATC API
 />
 ```
 
@@ -38,8 +45,9 @@ Non-React hosts: `const s = mount(el, props); s.update({ view: 'quote' }); s.unm
 - **No global CSS**: the embed stylesheet has no page-wide reset; a reset scoped to `.rps-root` and the studio's popovers replaces it, so the host page keeps its own look.
 - **Theme with CSS variables** on `:root` or `.rps-root`: `--studio-font` (defaults to the host's font), `--primary`, `--radius`, `--border`, `--sign` (accent), `--good`, `--destructive`, and the rest of the shadcn tokens.
 - **Responsive to its container, not the window**: layouts use container queries, so the studio fits a side panel or a full page.
-- **Client negotiation links**: pass `portalUrl` (a public page of your app) and optionally `dealApi: httpDealApi(url)`; render `<NegotiationPortal />` (or `mountPortal(el)`) on that page. Details in [docs/NEGOTIATION.md](docs/NEGOTIATION.md).
-- Exports for your own code: `rowPrice`, `sheetSummary`, `optimise`, `retention`, `seedData`, `normalise`, `negotiation` (the rules engine), `encodePacket` / `decodePacket`, `agreementHtml`, `scheduleXlsx`, `httpDealApi`, and every data type.
+- **IATC API**: with `api`, the dataset, negotiations and provider price sheets live in Neon behind the Hono API, read and written through Hono's typed client (`hc<PricingApi>`). Without it, everything stays in the browser. See [docs/API.md](docs/API.md).
+- **Client and provider links**: pass `portalUrl` (a public page of your app) and render `<NegotiationPortal api={{ url }} />` (or `mountPortal(el)`) there; it opens client negotiation links and provider price-sheet links. Details in [docs/NEGOTIATION.md](docs/NEGOTIATION.md) and [docs/AREAS.md](docs/AREAS.md).
+- Exports for your own code: `rowPrice`, `sheetSummary`, `optimise`, `retention`, `seedData`, `normalise`, `negotiation` (the rules engine), `encodePacket` / `decodePacket`, `agreementHtml`, `scheduleXlsx`, `rateRequests` (the price-sheet engine), `RateGrid`, `createApiClient`, `staffDealApi` / `publicDealApi`, `staffRates` / `publicRates`, `starterData`, `BRAND`, `type PricingApi`, and every data type.
 
 ### Google Cloud setup
 
@@ -64,8 +72,8 @@ For production, create a Map ID (vector) and set `VITE_GOOGLE_MAPS_MAP_ID`; `DEM
 | Section | What it does |
 |---|---|
 | **Route price lists** | The builder. Every pickup and drop-off is priced as one of the offline UAE areas, so the same trip can't be added twice (also when entered backwards or with a different pin in the same area). Plan routes on Google Maps (Places search, client and provider addresses, or click the map) and see each route's full cost build-up and profit before adding it. Costing & profit table per route: tow km and source, expected empty km and backhaul, diesel litres and AED, crew, wear, overhead, cost, market, client's current price, distance band, proposed price, change, profit per job now → new, margin, monthly profit, retention. KPIs, emirate-to-emirate matrix. Excel/CSV template out, client's filled list back in, proposal (Excel/CSV/cover email) and internal costing out. Accepted lists feed quotes automatically. |
-| **Client negotiations** | For clients without Excel: send a link, the client picks each route on the map and prices it, the company agrees, counters or withdraws route by route (with cost, margin and the smart suggestion beside each), rounds go back and forth, both sides approve the same SHA-256-fingerprinted list, and the studio prints the rate agreement with signature and stamp blocks. Works with no backend (the list travels in the link) or with the reference server. See [docs/NEGOTIATION.md](docs/NEGOTIATION.md). |
-| **Area prices** | Provider price lists keyed by a fixed offline UAE place list (7 emirates, 19 cities and regions, 153 areas). Paste a list as the provider sent it (PDF text, email, WhatsApp) or open Excel/CSV; misread places are flagged and fixable. A second list updates prices pair by pair and reports every change. Coverage shows which trips have the provider's own price, a broader rule ("Dubai → Sharjah city"), or only an estimate, and exports the missing pairs as a sheet for the provider to fill in and send back. See [docs/AREAS.md](docs/AREAS.md). |
+| **Client negotiations** | For clients without Excel: send a link, the client picks each route on the map and prices it, the company agrees, counters or withdraws route by route (with cost, margin and the smart suggestion beside each), rounds go back and forth, both sides approve the same SHA-256-fingerprinted list, and the studio prints the rate agreement with signature and stamp blocks. Works with no backend (the list travels in the link) or on the IATC API, where the client's answers reach the dashboard by themselves. See [docs/NEGOTIATION.md](docs/NEGOTIATION.md). |
+| **Area prices** | Provider price lists keyed by a fixed offline UAE place list (7 emirates, 19 cities and regions, 153 areas). Paste a list as the provider sent it (PDF text, email, WhatsApp) or open Excel/CSV; misread places are flagged and fixable. A second list updates prices pair by pair and reports every change. Coverage shows which trips have the provider's own price, a broader rule ("Dubai → Sharjah city"), or only an estimate, and exports the missing pairs as a sheet. **Ask for prices** sends the provider a phone-friendly price sheet, pre-filled with suggestions, where one price covers a whole city or emirate, "None" marks what they don't serve, and distance bands, ±% on the suggestions, paste-a-column and copy-another-pickup fill the rest; IATC reviews and accepts the answers into the card. See [docs/AREAS.md](docs/AREAS.md). |
 | **Quote** | Service and vehicle class, pickup / drop-off search, dispatch yard, night / weekend / priority / basement, waiting, tolls, bill-to, own fleet or provider, referral partner. Shows the route, an itemised ticket with VAT, job economics (fuel, crew, wear, overhead or provider price, commission, margin vs target) and a market check. Save, copy, WhatsApp, Google Maps, job sheet. Saved-quote log with win rate and won margin. |
 | **Price lists** | Standard retail, corporate sell lists and provider buy lists. Terms (validity, payment terms, adjustment %, rounding, fuel clause), per-class rate table vs market, a 10×10 zone matrix with agreed overrides coloured by market position or own-fleet margin, and a rate-card preview with copy / CSV export. |
 | **Clients & partners** | Corporate clients on credit (company address, TRN, list, terms, limit, outstanding, available), service providers (truck base, coverage zones, buy list, response, rating), referral partners (% or fixed commission, jobs and commission owed from won quotes). |
