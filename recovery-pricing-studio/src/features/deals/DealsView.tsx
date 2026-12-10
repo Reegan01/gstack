@@ -144,7 +144,7 @@ function NewDeal({ onClose, onCreated }: { onClose: () => void; onCreated: (id: 
   const create = () => {
     const now = new Date().toISOString()
     const deal: Deal = {
-      v: 1, id: dealId(), title: f.title.trim() || 'Price list', company: { name: d.settings.company, trn: d.settings.trn, contact: f.contact.trim() },
+      v: 1, id: dealId(), title: f.title.trim() || 'Price list', company: { name: d.settings.company, trn: d.settings.trn, contact: f.contact.trim(), website: d.settings.website },
       client: { name: client?.name ?? (f.otherName.trim() || 'Client'), trn: client?.trn ?? '', addr: client?.addr ?? null },
       from: f.from, to: f.to, terms: { vat: d.settings.vat, payDays: client?.terms ?? 0, tollsAtCost: true, message: f.message.trim() },
       allowNew: f.allowNew || !seeded.length, turn: 'company', round: 0, status: 'open', rows: [], rounds: [], consents: [],

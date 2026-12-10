@@ -36,6 +36,7 @@ export function Proposal() {
     '',
     'Kind regards,',
     d.settings.company,
+    d.settings.website,
   ]
     .filter((l, i, a) => !(l === '' && a[i - 1] === ''))
     .join('\n')
@@ -69,6 +70,7 @@ export function Proposal() {
           <div className="text-muted-foreground text-right text-sm">
             <p className="text-foreground font-semibold">{d.settings.company}</p>
             <p>TRN {d.settings.trn}</p>
+            {d.settings.website && <p>{d.settings.website}</p>}
           </div>
         </header>
         <div className="overflow-x-auto px-5">

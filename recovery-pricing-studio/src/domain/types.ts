@@ -126,6 +126,8 @@ export interface MarketRef {
 
 export interface Settings {
   company: string
+  /** Website shown on quotes, rate cards and agreements, e.g. iatc.ae */
+  website: string
   trn: string
   vat: number
   road: number
@@ -357,7 +359,7 @@ export interface DealPacket {
   v: 1
   id: string
   title: string
-  company: { name: string; trn: string; contact: string }
+  company: { name: string; trn: string; contact: string; website?: string }
   client: { name: string; trn: string; addr: Loc | null }
   /** Validity of the agreed list */
   from: string

@@ -2,6 +2,7 @@ import { parseRateText, upsertRule } from './area-rates'
 import { CLASSES, PLACE } from './catalog'
 import { nodeLoc } from './gazetteer'
 import type { AreaCard, ClassId, Job, Loc, PriceList, Rate, RouteRow, RouteSheet, ServiceId, StudioData } from './types'
+import { BRAND } from '@/lib/brand'
 
 type Row = [base: number, incl: number, km: number, wait: number]
 const rates = (rows: Row[], off: ClassId[] = []) =>
@@ -75,7 +76,7 @@ export function seedData(): StudioData {
   return {
     v: 1,
     settings: {
-      company: 'Your Recovery Co. LLC', trn: '100000000000003', vat: 5, road: 1.2, night: 25, weekend: 15, urgent: 20,
+      company: BRAND.name, website: BRAND.site, trn: '100000000000003', vat: 5, road: 1.2, night: 25, weekend: 15, urgent: 20,
       toll: 4, free: 20, target: 25, speed: 65, handling: 0.75, diesel: 4.24, fuelMonth: '2026-12', validity: 24,
     },
     fuel: [

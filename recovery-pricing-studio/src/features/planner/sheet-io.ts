@@ -112,6 +112,7 @@ export async function proposalXlsx(d: StudioData, sh: RouteSheet): Promise<{ nam
   const rows = proposalRows(d, sh)
   const data: Row[] = [
     [{ value: `${d.settings.company}: proposed price list`, fontWeight: 'bold', fontSize: 14 }],
+    ...(d.settings.website ? [[t(d.settings.website)]] : []),
     [t(`Prepared for: ${c?.name ?? '—'}${c?.trn ? ` (TRN ${c.trn})` : ''}`)],
     [t(`Valid ${sh.from} to ${sh.to} · ${c ? termsLabel(c.terms) : 'Cash on job'} · AED excluding ${d.settings.vat}% VAT; Salik / Darb tolls at cost`)],
     [],

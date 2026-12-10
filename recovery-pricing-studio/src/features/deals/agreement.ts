@@ -48,7 +48,7 @@ export async function agreementHtml(d: DealPacket): Promise<string> {
 <p class="muted">Vehicle recovery rate agreement · reference ${esc(d.id.slice(0, 8).toUpperCase())} · valid ${esc(d.from)} to ${esc(d.to)}</p>
 ${draft ? '<p class="draft">DRAFT: not yet approved by both parties. Prices marked “open” are still under negotiation.</p>' : ''}
 <h2>1. Parties</h2>
-<div class="parties">${party('Service provider', d.company.name, d.company.trn, d.company.contact)}${party('Client', d.client.name, d.client.trn, d.client.addr?.name ?? '')}</div>
+<div class="parties">${party('Service provider', d.company.name, d.company.trn, [d.company.contact, d.company.website].filter(Boolean).join(' · '))}${party('Client', d.client.name, d.client.trn, d.client.addr?.name ?? '')}</div>
 <h2>2. Terms</h2>
 <ol>
   <li>The rates in the schedule below apply to recovery jobs on the listed routes from ${esc(d.from)} to ${esc(d.to)}.</li>

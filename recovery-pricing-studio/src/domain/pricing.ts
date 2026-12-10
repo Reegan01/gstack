@@ -314,7 +314,7 @@ const aed = (n: number, dp = 2) => `AED ${n.toLocaleString('en-US', { minimumFra
 export function quoteText(d: StudioData, j: Job, q: QuoteResult, ref: string): string {
   const sv = SERVICE[j.svc]
   const out = [
-    `*${d.settings.company} · Quote ${ref}*`,
+    `*${d.settings.company} · Quote ${ref}*${d.settings.website ? ` · ${d.settings.website}` : ''}`,
     `Service: ${sv.name} · ${CLASS_NAME[j.cls]}${j.plate ? ` · ${j.plate}` : ''}`,
     sv.tow ? `From: ${j.from.name}` : `Location: ${j.from.name}`,
     sv.tow ? `To: ${j.to.name} (about ${q.c.km.toFixed(0)} km)` : '',

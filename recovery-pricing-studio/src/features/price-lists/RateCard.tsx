@@ -36,7 +36,7 @@ export function RateCard({ L }: { L: PriceList }) {
                 <div className="grid gap-5 p-[clamp(16px,3vw,32px)]">
           <header className="flex flex-wrap items-start justify-between gap-4">
             <div>
-              <p className="text-sm font-semibold text-neutral-500">{s.company} · TRN {s.trn}</p>
+              <p className="text-sm font-semibold text-neutral-500">{s.company}{s.website ? ` · ${s.website}` : ''} · TRN {s.trn}</p>
               <h3 className="text-2xl leading-tight font-semibold">{L.kind === 'provider' ? 'Agreed buy rates' : 'Recovery rate card'}</h3>
               <p className="text-[15px]">
                 {L.kind === 'provider' ? 'Provider' : 'Prepared for'}: <b>{party?.name ?? 'All walk-in customers'}</b>

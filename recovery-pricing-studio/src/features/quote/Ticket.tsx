@@ -154,7 +154,7 @@ function JobSheet({ q, route, quoteNo, text }: { q: QuoteResult; route: RoadRout
           ))}
         </dl>
         <p className="text-muted-foreground text-sm">
-          Customer signature on collection and delivery. Photos of all four sides before loading. VAT TRN {d.settings.trn}.
+          Customer signature on collection and delivery. Photos of all four sides before loading. VAT TRN {d.settings.trn}.{d.settings.website ? ` ${d.settings.website}` : ''}
         </p>
         <div className="flex flex-wrap gap-2">
           <Button onClick={async () => ((await copyText(`${text}\n\n${rows.map((r) => r.join(': ')).join('\n')}`)) ? toast.success('Job sheet copied') : toast.error('Copy blocked'))}>

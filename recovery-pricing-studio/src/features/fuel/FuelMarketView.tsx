@@ -392,7 +392,10 @@ function SettingsCard() {
           <Field label="Company name on quotes" htmlFor="co" className="@xl:col-span-2">
             <Input id="co" value={s.company} onChange={(e) => update((x) => void (x.settings.company = e.target.value))} />
           </Field>
-          <Field label="Company VAT TRN" htmlFor="trn" className="@xl:col-span-2">
+          <Field label="Website" htmlFor="site" hint="Shown on quotes, proposals, rate cards and agreements.">
+            <Input id="site" value={s.website ?? ''} onChange={(e) => update((x) => void (x.settings.website = e.target.value.trim()))} />
+          </Field>
+          <Field label="Company VAT TRN" htmlFor="trn">
             <Input id="trn" value={s.trn} inputMode="numeric" maxLength={15} onChange={(e) => update((x) => void (x.settings.trn = e.target.value))} />
           </Field>
           {SETTINGS.map((f) => (

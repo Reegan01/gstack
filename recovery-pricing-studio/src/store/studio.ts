@@ -4,6 +4,7 @@ import { CLASS_NAME, SERVICE } from '@/domain/catalog'
 import { computeQuote, quoteRef } from '@/domain/pricing'
 import { SEED_JOB, SEED_QUOTES, seedData, seedSheet } from '@/domain/seed'
 import type { Job, RoadRoute, SavedQuote, StudioData } from '@/domain/types'
+import { BRAND } from '@/lib/brand'
 
 export function makeSaved(d: StudioData, job: Job, date: string, road?: RoadRoute | null): SavedQuote {
   const q = computeQuote(d, job, road)
@@ -40,6 +41,9 @@ export function normalise(d: StudioData): StudioData {
   const seed = seedData()
   for (const c of d.clients) if (c.addr === undefined) c.addr = seed.clients.find((x) => x.id === c.id && x.name === c.name)?.addr ?? null
   for (const p of d.providers) if (p.base === undefined) p.base = seed.providers.find((x) => x.id === p.id && x.name === p.name)?.base ?? null
+  d.settings.website ??= ''
+  // Datasets saved before the studio was branded keep working under the company's own name.
+  if (d.settings.company === 'Your Recovery Co. LLC') Object.assign(d.settings, { company: BRAND.name, website: d.settings.website || BRAND.site })
   d.deals ??= []
   d.cards ??= []
   for (const sh of d.sheets ?? []) {

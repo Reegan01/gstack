@@ -16,6 +16,7 @@ import { monthLabel } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { MapsProvider, useMaps } from '@/maps/maps'
 import { useData, useStudio } from '@/store/studio'
+import { PRODUCT } from '@/lib/brand'
 
 export const STUDIO_VIEWS = [
   { id: 'route-planner', label: 'Route price lists', render: () => <PlannerView /> },
@@ -154,7 +155,7 @@ export function PricingStudio({
   storageKey,
   theme = 'inherit',
   header = true,
-  title = 'Recovery pricing studio',
+  title = PRODUCT,
   className,
   portalUrl,
   dealApi,

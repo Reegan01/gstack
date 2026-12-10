@@ -129,7 +129,7 @@ function Portal({ preview, initial, issues, note }: ClientPortalProps & { initia
         </div>
       )}
       <header className="grid gap-1">
-        <p className="text-muted-foreground text-sm">{d.company.name}{d.company.contact ? ` · ${d.company.contact}` : ''}</p>
+        <p className="text-muted-foreground text-sm">{d.company.name}{d.company.website ? ` · ${d.company.website}` : ''}{d.company.contact ? ` · ${d.company.contact}` : ''}</p>
         <h1 className="text-xl font-semibold">{d.title}</h1>
         <p className="text-muted-foreground text-sm">
           For {d.client.name} · valid {d.from} to {d.to} · AED per job excl. {d.terms.vat}% VAT · {termsLabel(d.terms.payDays)}
