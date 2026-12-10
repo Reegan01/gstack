@@ -1,3 +1,4 @@
+import type { RateReply, RateRequest, RequestStatus } from './rate-request'
 export type ClassId = 'car' | 'suv' | 'lux' | 'moto' | 'lcv' | 'hvy'
 export type ServiceId = 'flat' | 'lift' | 'acc' | 'desert' | 'winch' | 'jump' | 'tyre' | 'fuel' | 'lock'
 export type ZoneId = 'DXC' | 'DXS' | 'SHJ' | 'AJU' | 'RAK' | 'FUJ' | 'AUH' | 'MUS' | 'AAN' | 'DHF'
@@ -403,6 +404,13 @@ export interface AreaRule {
   src?: 'own' | 'band' | 'group' | 'suggest' | 'copy' | 'paste' | 'estimate'
 }
 
+export interface LocalRateRequest {
+  request: RateRequest
+  reply: RateReply | null
+  status: RequestStatus
+  updated: string
+}
+
 /** A price list keyed by places instead of free text: a provider's buy rates or a client's agreed rates. */
 export interface AreaCard {
   id: string
@@ -417,4 +425,9 @@ export interface AreaCard {
   classes: ClassId[]
   rules: AreaRule[]
   created: string
+  /**
+   * Price sheets sent to the provider by link when there is no pricing server (with the server they
+   * live in its rate_requests table instead).
+   */
+  requests?: LocalRateRequest[]
 }

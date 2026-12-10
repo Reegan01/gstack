@@ -18,6 +18,7 @@ import { readTable } from '@/features/planner/sheet-io'
 import { uid, today, useData, useUpdate } from '@/store/studio'
 import { cardXlsx, missingCsv, missingXlsx } from './card-io'
 import { NodePicker } from './NodePicker'
+import { RateRequests } from './RateRequests'
 
 const STATUS: Record<CoverStatus, { label: string; cls: string }> = {
   exact: { label: 'Own price', cls: 'border-transparent bg-good/15 text-good' },
@@ -123,6 +124,7 @@ function CardDetail({ card, onDeleted }: { card: AreaCard; onDeleted: () => void
       </section>
 
       <ImportPrices card={card} />
+      <RateRequests card={card} />
       <Coverage card={card} />
       <Rules card={card} />
 

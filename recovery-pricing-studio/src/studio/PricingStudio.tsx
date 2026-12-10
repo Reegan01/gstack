@@ -6,6 +6,8 @@ import type { StudioData } from '@/domain/types'
 import { ApiContext, SyncGate, SyncStatus, syncBlocks, useApi, useApiClient, useStudioApi } from '@/api/context'
 import type { ApiConfig } from '@/api/client'
 import { publicDealApi, staffDealApi } from '@/api/deals'
+import { publicRates } from '@/api/rates'
+import { RatesPortal } from '@/features/areas/RatesPortal'
 import { ClientPortal } from '@/features/deals/ClientPortal'
 import { DealsContext, type DealApi } from '@/features/deals/deal-io'
 import { AreaCardsView } from '@/features/areas/AreaCardsView'
@@ -78,11 +80,11 @@ export interface PricingStudioProps {
   portal?: boolean
 }
 
-/** Reads a client link (#deal= or #deal-id=) from the address and follows changes. */
+/** Reads a client or provider link (#deal=, #deal-id=, #rates=, #rates-id=) from the address and follows changes. */
 export function usePortalHash(enabled: boolean) {
   const read = (): { kind: 'deal' | 'rates'; code?: string; id?: string } | null => {
     if (!enabled || typeof location === 'undefined') return null
-    const m = location.hash.match(/^#(deal)(-id)?=([A-Za-z0-9._-]+)/)
+    const m = location.hash.match(/^#(deal|rates)(-id)?=([A-Za-z0-9._-]+)/)
     if (!m) return null
     const kind = m[1] as 'deal' | 'rates'
     return m[2] ? { kind, id: m[3] } : { kind, code: m[3] }
@@ -179,6 +181,7 @@ export function PricingStudio({
   const apiCtx = useStudioApi(api, !link)
   const client = apiCtx.client
   const deals = React.useMemo(() => ({ portalUrl, api: dealApi ?? (client ? (link ? publicDealApi(client) : staffDealApi(client)) : undefined) }), [portalUrl, dealApi, client, link])
+  const rates = React.useMemo(() => (client ? publicRates(client) : null), [client])
   const shown = React.useMemo(() => STUDIO_VIEWS.filter((v) => !views || views.includes(v.id)), [views])
   const ids = React.useMemo(() => shown.map((v) => v.id), [shown])
   const [own, setOwn] = useHashView(routing === 'hash' && controlled === undefined, ids, defaultView ?? ids[0])
@@ -195,6 +198,8 @@ export function PricingStudio({
         <TooltipProvider>
           {link?.kind === 'deal' ? (
             <ClientPortal code={link.code} id={link.id} />
+          ) : link?.kind === 'rates' ? (
+            <RatesPortal code={link.code} id={link.id} api={rates} />
           ) : (
           <>
           <SyncGate />
@@ -266,6 +271,7 @@ export function NegotiationPortal({ code, id, kind = 'deal', api, dealApi, mapsA
   const fromHash = usePortalHash(code === undefined && id === undefined)
   const client = useApiClient(api)
   const deals = React.useMemo(() => ({ api: dealApi ?? (client ? publicDealApi(client) : undefined) }), [dealApi, client])
+  const rates = React.useMemo(() => (client ? publicRates(client) : null), [client])
   const sysDark = useSystemDark(theme === 'system')
   const dark = theme === 'dark' || (theme === 'system' && sysDark)
   const link = code || id ? { kind, code, id } : fromHash
@@ -274,7 +280,9 @@ export function NegotiationPortal({ code, id, kind = 'deal', api, dealApi, mapsA
       <MapsProvider apiKey={mapsApiKey} mapId={mapId}>
         <DealsContext.Provider value={deals}>
           <TooltipProvider>
-            {link?.kind === 'deal' ? (
+            {link?.kind === 'rates' ? (
+              <RatesPortal code={link.code} id={link.id} api={rates} />
+            ) : link ? (
               <ClientPortal code={link.code} id={link.id} />
             ) : (
               <p className="text-muted-foreground p-6">Open the link you received from IATC.</p>
