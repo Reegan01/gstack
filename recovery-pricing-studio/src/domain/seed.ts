@@ -189,3 +189,18 @@ export function seedCard(): AreaCard {
     if (r.from.node && r.to.node) upsertRule(card, { id: `a${r.line}`, from: r.from.node, to: r.to.node, price: r.price, text: r.raw, note: r.to.note ?? '' })
   return card
 }
+
+/**
+ * A clean start for a new company database: settings, fuel prices, fleet costs, market references,
+ * yards and the standard retail list, but no sample clients, providers, quotes or price lists.
+ */
+export function starterData(): StudioData {
+  const d = seedData()
+  return {
+    ...d,
+    clients: [], providers: [], refs: [], quotes: [], sheets: [], deals: [], cards: [], seq: 0,
+    lists: d.lists.filter((l) => l.kind === 'std'),
+    job: { ...d.job, bill: 'retail', fleet: 'own', ref: 'none', plate: '' },
+    ui: { ...d.ui, sheet: '', list: d.lists.find((l) => l.kind === 'std')?.id ?? d.ui.list },
+  }
+}
