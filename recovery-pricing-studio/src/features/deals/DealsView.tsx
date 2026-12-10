@@ -68,6 +68,8 @@ function useDealOps(id: string | null) {
  * With the pricing API the client's answers land on the server, not in a link someone pastes:
  * look for them every 30 s and when the tab comes back into view, for every list waiting on the client.
  */
+/** Negotiations whose reply is being imported right now, across every mounted view. */
+const importing = new Set<string>()
 function useReplyWatch() {
   const cfg = useDealsConfig()
   const update = useUpdate()
@@ -75,13 +77,24 @@ function useReplyWatch() {
     const api = cfg.api
     if (!api) return
     let busy = false
+    let stopped = false
     const check = async () => {
-      if (busy || document.visibilityState === 'hidden') return
+      if (busy || stopped || document.visibilityState === 'hidden') return
       busy = true
       try {
-        for (const local of useStudio.getState().data.deals.filter((x) => x.status === 'open' && x.turn === 'client')) {
-          const p = await api.load(local.id).catch(() => null)
-          if (p && (p.turn !== local.turn || p.round !== local.round || p.status !== local.status)) await applyReply(local, p, update)
+        for (const { id } of useStudio.getState().data.deals.filter((x) => x.status === 'open' && x.turn === 'client')) {
+          const p = await api.load(id).catch(() => null)
+          // Compare with the copy as it is now, not before the request: another check (a second mount,
+          // Check for reply) may have taken this reply in the meantime.
+          const local = useStudio.getState().data.deals.find((x) => x.id === id)
+          if (stopped || !p || !local || local.status !== 'open' || local.turn !== 'client') continue
+          if (importing.has(id) || (p.turn === local.turn && p.round === local.round && p.status === local.status)) continue
+          importing.add(id)
+          try {
+            await applyReply(local, p, update)
+          } finally {
+            importing.delete(id)
+          }
         }
       } finally {
         busy = false
@@ -90,7 +103,11 @@ function useReplyWatch() {
     void check()
     const t = setInterval(() => void check(), 30_000)
     document.addEventListener('visibilitychange', check)
-    return () => (clearInterval(t), document.removeEventListener('visibilitychange', check))
+    return () => {
+      stopped = true
+      clearInterval(t)
+      document.removeEventListener('visibilitychange', check)
+    }
   }, [cfg.api, update])
 }
 
