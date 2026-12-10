@@ -1,0 +1,14 @@
+// IATC pricing API on Cloudflare Workers. Secrets (never in this file):
+//   npx wrangler secret put DATABASE_URL   # Neon connection string (pooled, sslmode=require)
+//   npx wrangler secret put STAFF_TOKEN    # only if you don't plug in your own staff auth
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "iatc-pricing-api",
+  "main": "api/src/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "minify": true,
+  "observability": { "enabled": true },
+  "vars": {
+    "CORS_ORIGINS": "https://iatc.ae,https://www.iatc.ae"
+  }
+}
