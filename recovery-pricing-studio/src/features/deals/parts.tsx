@@ -1,7 +1,8 @@
 import * as React from 'react'
-import { ArrowRight, Check, Copy, Download, FileText, Mail, MessageCircle, Plus, Printer, ShieldCheck, Trash2, Undo2 } from 'lucide-react'
+import { ArrowRight, Check, Download, FileText, Plus, Printer, ShieldCheck, Trash2, Undo2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Field, NumInput, SimpleSelect } from '@/components/field'
+import { ShareLinkDialog } from '@/components/share-link'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -15,7 +16,7 @@ import { pinLoc } from '@/domain/geo'
 import { pairLabelOf } from '@/domain/gazetteer'
 import { agree, allAgreed, consentOf, draftRound, duplicateOf, other, pendingFor, removeRow, restoreRow, rowState, setPrice, shortHash, type NewRoute } from '@/domain/negotiation'
 import type { ClassId, Depot, DealPacket, DealRow, Loc, Party, ServiceId } from '@/domain/types'
-import { aed, copyText, fmt, saveFile } from '@/lib/format'
+import { aed, fmt, saveFile } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { PlaceSearch } from '@/maps/PlaceSearch'
 import { RouteMap } from '@/maps/RouteMap'
@@ -456,43 +457,12 @@ export function DealMap({
 /* ---------- Hand-over ---------- */
 
 export function HandOverDialog({ open, onOpenChange, link, packet, to, subject }: { open: boolean; onOpenChange: (o: boolean) => void; link: string; packet: DealPacket | null; to: string; subject: string }) {
-  const body = `${subject}\n\nOpen this link to review the price list:\n${link}`
-  const long = link.length > 1800
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>Send to {to}</DialogTitle>
-          <DialogDescription>
-            {link.includes('#deal-id=')
-              ? 'Saved. The link opens the latest version.'
-              : 'The link holds the whole price list. Send it by any channel; nothing is stored on a server.'}
-          </DialogDescription>
-        </DialogHeader>
-        <Textarea readOnly rows={4} value={link} aria-label="Link" className="font-mono text-[11px]" onFocus={(e) => e.currentTarget.select()} />
-        {long && <p className="text-muted-foreground text-[12px]">This link is long ({fmt(link.length)} characters). Some email apps cut long links; copy it or send the file instead.</p>}
-        <div className="flex flex-wrap gap-2">
-          <Button onClick={async () => ((await copyText(link)) ? toast.success('Link copied') : toast.error('Copy failed; select the text and copy it'))}>
-            <Copy /> Copy link
-          </Button>
-          <Button variant="outline" asChild>
-            <a href={`https://wa.me/?text=${encodeURIComponent(body)}`} target="_blank" rel="noopener noreferrer">
-              <MessageCircle /> WhatsApp
-            </a>
-          </Button>
-          <Button variant="outline" asChild>
-            <a href={`mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`}>
-              <Mail /> Email
-            </a>
-          </Button>
-          {packet && (
-            <Button variant="outline" onClick={() => void saveFile(packetFile(packet).filename, packetFile(packet).data)}>
-              <Download /> File
-            </Button>
-          )}
-        </div>
-      </DialogContent>
-    </Dialog>
+    <ShareLinkDialog
+      open={open} onOpenChange={onOpenChange} link={link} title={`Send to ${to}`} subject={subject} intro="Open this link to review the price list:"
+      description={link.includes('#deal-id=') ? 'Saved. The link opens the latest version.' : 'The link holds the whole price list. Send it by any channel; nothing is stored on a server.'}
+      file={packet ? { name: packetFile(packet).filename, data: packetFile(packet).data } : undefined}
+    />
   )
 }
 
